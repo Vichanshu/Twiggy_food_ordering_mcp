@@ -69,3 +69,8 @@ clear `npm audit` findings in Prisma's tooling.
 certifi's root certificates.
 **Why:** `require` encrypts but need not check who the server is.
 
+## D12. Keep one SDK 1.x service behind the Next.js rewrite (2026-12-24)
+**Decision:** No fallback needed: `mcp` 1.30.0, stateless JSON responses, served
+at `/mcp` through a Next.js rewrite. `GET` returns 405.
+**Why:** Every client tested locally connected, including the newest one. A
+stateless server has nothing to send on a `GET` stream.

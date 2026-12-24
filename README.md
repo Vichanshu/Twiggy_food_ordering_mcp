@@ -3,7 +3,7 @@
 Order food from any AI assistant over MCP. This repository holds the commerce
 API, the MCP server and the Genie web agent.
 
-**Status:** foundation only. See `docs/PROGRESS.md`.
+**Status:** foundation and an MCP connection test. See `docs/PROGRESS.md`.
 
 ## Layout
 
@@ -41,7 +41,33 @@ pip install --require-hashes -r requirements-dev.lock
 uvicorn app.main:app --reload --port 8000   # http://localhost:8000/health
 ```
 
-Each health endpoint reports `"database": "ok"` once its connection string works.
+The web health endpoint only reports that the app is running. The Python one
+also reports `"database": "ok"` once its connection string works.
+
+## Try the MCP endpoint
+
+Set `MCP_SPIKE_TOKEN` in `apps/ai/.env` (`openssl rand -hex 32`), run both apps,
+and point a client at `http://localhost:3000/mcp` with the header
+`Authorization: Bearer <token>`. There is one test tool, `ping`.
+
+```bash
+npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http --header "Authorization: Bearer YOUR_TOKEN" --method tools/list
+```
+
+In VS Code, put this in `.vscode/mcp.json`; it asks for the token:
+
+```json
+{
+  "inputs": [{ "type": "promptString", "id": "token", "description": "MCP token", "password": true }],
+  "servers": {
+    "twiggy": {
+      "type": "http",
+      "url": "http://localhost:3000/mcp",
+      "headers": { "Authorization": "Bearer ${input:token}" }
+    }
+  }
+}
+```
 
 ## Checks
 

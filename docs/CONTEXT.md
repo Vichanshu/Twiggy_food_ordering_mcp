@@ -55,12 +55,21 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
 
 ## Current state (2026-12-24)
 
-- Issue 1 is done and in its pull request; both apps connect to Neon.
+- Issue 1 is merged into `main` (pull request 27) and closed.
+- Issue 2 is complete on `feat/2-mcp-compatibility`, including a VS Code client
+  test, and is in its pull request.
+- Coding principles are in `AGENTS.md`; follow them for all code.
 - Local `.env` files hold the connection strings and are not tracked.
 
 ## Next
 
-Issue 23 (API and MCP contracts) and issue 2 (MCP compatibility spike).
+Issue numbers are not the working order (23 to 26 were added later). Work one at
+a time in this order, each on a new branch from `origin/main`:
+
+2, 23, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 18, 19, 20, then
+16, 26, 17, 21, 22, 25.
+
+Issue 24 (regression tests) runs alongside 5 to 11 and closes after 11.
 
 ## Open questions
 
