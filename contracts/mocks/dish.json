@@ -1,0 +1,15 @@
+{
+  "dish": {
+    "id": "D0001",
+    "restaurant_id": "R001",
+    "name": "Mysore Masala Dosa",
+    "veg_type": "veg",
+    "jain_friendly": false,
+    "spice_level": 4,
+    "allergens": [],
+    "price": 343,
+    "prep_minutes": 10,
+    "rating": 4.1,
+    "eta_minutes": 37
+  }
+}

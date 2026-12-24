@@ -1,0 +1,291 @@
+{
+  "inputs": {
+    "add_to_cart": [
+      {
+        "why": "add one",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": 1
+        },
+        "valid": true
+      },
+      {
+        "why": "add at the default limit",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": 100
+        },
+        "valid": true
+      },
+      {
+        "why": "set 0 removes the item",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": 0,
+          "mode": "set"
+        },
+        "valid": true
+      },
+      {
+        "why": "add 0",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": 0
+        },
+        "valid": false
+      },
+      {
+        "why": "negative quantity",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": -1,
+          "mode": "set"
+        },
+        "valid": false
+      },
+      {
+        "why": "fraction of a dish",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": 1.5
+        },
+        "valid": false
+      },
+      {
+        "why": "quantity as text",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": "2"
+        },
+        "valid": false
+      },
+      {
+        "why": "quantity as boolean",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": true
+        },
+        "valid": false
+      },
+      {
+        "why": "unknown mode",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": 1,
+          "mode": "replace"
+        },
+        "valid": false
+      },
+      {
+        "why": "empty dish id",
+        "input": {
+          "dish_id": "",
+          "quantity": 1
+        },
+        "valid": false
+      },
+      {
+        "why": "misspelled allergen field",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": 1,
+          "exclude_alergens": [
+            "peanut"
+          ]
+        },
+        "valid": false
+      },
+      {
+        "why": "allergens not a list",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": 1,
+          "exclude_allergens": "peanut"
+        },
+        "valid": false
+      },
+      {
+        "why": "misspelled diet field",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": 1,
+          "diett": "jain"
+        },
+        "valid": false
+      },
+      {
+        "why": "caller names a user",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": 1,
+          "user_id": "usr_02"
+        },
+        "valid": false
+      }
+    ],
+    "preview_order": [
+      {
+        "why": "no input",
+        "input": {},
+        "valid": true
+      },
+      {
+        "why": "acknowledged total with its cart version",
+        "input": {
+          "acknowledged_total": 2058,
+          "cart_version": 3
+        },
+        "valid": true
+      },
+      {
+        "why": "total without cart version",
+        "input": {
+          "acknowledged_total": 2058
+        },
+        "valid": false
+      },
+      {
+        "why": "cart version without total",
+        "input": {
+          "cart_version": 3
+        },
+        "valid": false
+      },
+      {
+        "why": "negative cart version",
+        "input": {
+          "acknowledged_total": 2058,
+          "cart_version": -1
+        },
+        "valid": false
+      },
+      {
+        "why": "total as text",
+        "input": {
+          "acknowledged_total": "2058",
+          "cart_version": 3
+        },
+        "valid": false
+      },
+      {
+        "why": "zero budget",
+        "input": {
+          "max_total": 0
+        },
+        "valid": false
+      },
+      {
+        "why": "consent flag instead of a total",
+        "input": {
+          "consent": true
+        },
+        "valid": false
+      }
+    ],
+    "place_order": [
+      {
+        "why": "confirmation id",
+        "input": {
+          "confirmation_id": "conf_01"
+        },
+        "valid": true
+      },
+      {
+        "why": "no confirmation id",
+        "input": {},
+        "valid": false
+      },
+      {
+        "why": "empty confirmation id",
+        "input": {
+          "confirmation_id": ""
+        },
+        "valid": false
+      },
+      {
+        "why": "confirmation id as a number",
+        "input": {
+          "confirmation_id": 1
+        },
+        "valid": false
+      },
+      {
+        "why": "extra confirmed flag",
+        "input": {
+          "confirmation_id": "conf_01",
+          "confirmed": true
+        },
+        "valid": false
+      }
+    ]
+  },
+  "invalid_responses": [
+    {
+      "why": "allergen alias in a response",
+      "mock": "cart",
+      "change": {
+        "excluded_allergens": [
+          "peanuts"
+        ]
+      }
+    },
+    {
+      "why": "unknown allergen",
+      "mock": "cart",
+      "change": {
+        "excluded_allergens": [
+          "sesame"
+        ]
+      }
+    },
+    {
+      "why": "unknown diet",
+      "mock": "cart",
+      "change": {
+        "diet": "vegan"
+      }
+    },
+    {
+      "why": "ready without expiry",
+      "mock": "preview-ready",
+      "change": {
+        "expires_at": null
+      }
+    },
+    {
+      "why": "ready without confirmation id",
+      "mock": "preview-ready",
+      "change": {
+        "confirmation_id": null
+      }
+    },
+    {
+      "why": "consent with a confirmation id",
+      "mock": "preview-consent",
+      "change": {
+        "confirmation_id": "conf_01"
+      }
+    },
+    {
+      "why": "consent without threshold",
+      "mock": "preview-consent",
+      "change": {
+        "threshold": null
+      }
+    },
+    {
+      "why": "unknown order status",
+      "mock": "order",
+      "change": {
+        "status": "SHIPPED"
+      }
+    },
+    {
+      "why": "time without offset",
+      "mock": "order",
+      "change": {
+        "placed_at": "2026-12-25T13:01:00"
+      }
+    }
+  ]
+}

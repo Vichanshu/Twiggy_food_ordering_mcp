@@ -47,3 +47,17 @@ Limitation: the server does not speak protocol 2026-07-28. A client that offers
 only that version, with no fallback, cannot connect.
 
 Not tested: the rewrite on Vercel (issue 12).
+
+## Issue 23: API and MCP contracts (2026-12-25)
+
+- zod schemas for every REST endpoint and chat event, exported to
+  `contracts/openapi.json` (`npm run openapi`).
+- Pydantic input and output models for the eight MCP tools.
+- Example responses in `contracts/mocks`, validated by tests in both apps.
+- Readable reference in `docs/API.md`.
+- Shared valid and invalid cases in `contracts/cases.json`.
+
+Found in review, for issue 11: FastMCP (SDK 1.30.0) silently ignores unknown
+tool arguments, so each tool must validate them with its model.
+
+No endpoint or tool is implemented yet.

@@ -1,0 +1,12 @@
+{
+  "address": "12 MG Road, Bengaluru",
+  "lat": null,
+  "lng": null,
+  "city": "Bengaluru",
+  "diet": "veg",
+  "allergens": [
+    "peanut"
+  ],
+  "budget": 500,
+  "version": 1
+}

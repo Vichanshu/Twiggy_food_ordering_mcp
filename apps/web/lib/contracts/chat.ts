@@ -1,0 +1,69 @@
+import { z } from "zod";
+import { errorResponse, id, rupees, timestamp } from "./common";
+import { cartResponse, orderResponse, previewResponse } from "./orders";
+
+const conversation = z.strictObject({
+  id,
+  title: z.string().nullable(),
+  created_at: timestamp,
+});
+
+export const conversationResponse = conversation;
+
+export const conversationListResponse = z.strictObject({
+  conversations: z.array(conversation),
+});
+
+const consentGate = z.strictObject({
+  type: z.literal("consent_required"),
+  total: rupees,
+  cart_version: z.number().int().nonnegative(),
+});
+
+// The browser never receives the confirmation id: its Confirm button sends an action.
+const confirmationGate = z.strictObject({
+  type: z.literal("confirmation_required"),
+  summary: previewResponse.options[0].omit({ status: true, confirmation_id: true }),
+});
+
+export const conversationDetailResponse = conversation.extend({
+  messages: z.array(
+    z.strictObject({ role: z.enum(["user", "assistant"]), content: z.string() }),
+  ),
+  pending: z.discriminatedUnion("type", [consentGate, confirmationGate]).nullable(),
+});
+
+export const chatBody = z.union([
+  z.strictObject({ conversation_id: id, message: z.string().min(1).max(2000) }),
+  // cart_version and total are those of the question shown, so that a click on an
+  // old screen cannot approve a newer order.
+  z.strictObject({
+    conversation_id: id,
+    action: z.enum(["consent", "confirm", "reject"]),
+    cart_version: z.number().int().nonnegative(),
+    total: rupees,
+  }),
+]);
+
+export const chatEvent = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("token"), text: z.string() }),
+  z.strictObject({
+    type: z.literal("tool_call"),
+    id,
+    name: z.string(),
+    arguments: z.record(z.string(), z.unknown()),
+  }),
+  z.strictObject({
+    type: z.literal("tool_result"),
+    id,
+    name: z.string(),
+    ok: z.boolean(),
+    summary: z.string(),
+  }),
+  z.strictObject({ type: z.literal("cart"), cart: cartResponse }),
+  consentGate,
+  confirmationGate,
+  z.strictObject({ type: z.literal("order_placed"), order: orderResponse }),
+  z.strictObject({ type: z.literal("error"), error: errorResponse }),
+  z.strictObject({ type: z.literal("done") }),
+]);

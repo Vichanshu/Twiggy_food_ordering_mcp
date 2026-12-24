@@ -1,0 +1,1277 @@
+# API and MCP contracts
+
+The input and output of every endpoint and MCP tool.
+
+**Status:** these are the agreed shapes. Apart from `GET /api/health`, the REST
+endpoints are not built yet, and `/mcp` has only the `ping` test tool.
+
+| What | Source |
+|---|---|
+| REST schemas | [`apps/web/lib/contracts`](../apps/web/lib/contracts) (zod) |
+| OpenAPI file, generated | [`contracts/openapi.json`](../contracts/openapi.json) |
+| MCP tool models | [`apps/ai/app/mcp/schemas.py`](../apps/ai/app/mcp/schemas.py) (Pydantic) |
+| Example responses, usable as mocks | [`contracts/mocks`](../contracts/mocks) |
+
+After changing a schema, run `npm run openapi` in `apps/web` and update this
+file. Tests fail if the OpenAPI file is stale, or if an endpoint or example
+response is missing here.
+
+## Conventions
+
+- JSON with `snake_case` field names. Money is in whole rupees.
+- Times are ISO 8601 with an offset, such as `2026-12-25T13:01:00+05:30`.
+- Unknown or misspelled fields are refused with `validation_error`.
+- In query strings, repeat a list field: `?exclude_allergens=peanut&exclude_allergens=dairy`.
+- Identity always comes from the token or cookie. No request takes a user id.
+- Restaurant and dish descriptions are never returned.
+
+**Values**
+
+| Name | Values |
+|---|---|
+| Diet | `veg`, `jain`, `eggetarian`, `nonveg` |
+| Dish `veg_type` | `veg`, `egg`, `nonveg` |
+| Allergen | `dairy`, `gluten`, `soy`, `peanut`, `tree_nut`, `egg`, `shellfish` |
+| Order status | `PLACED`, `ACCEPTED`, `PREPARING`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED` |
+
+**Auth**
+
+| Name | Meaning |
+|---|---|
+| public | No credentials |
+| session | Browser cookie |
+| user | Cookie, or `Authorization: Bearer <token>` |
+| token | `Authorization: Bearer <token>` only. A browser cookie is refused |
+| internal | Genie bearer token and the `X-Service-Key` header |
+
+## Errors
+
+Every error has this shape. `order_id` appears only with `confirmation_used`,
+and names the order that already exists.
+
+```json
+{
+  "code": "allergen_conflict",
+  "message": "This dish contains peanut."
+}
+```
+
+| Status | Codes |
+|---|---|
+| 401 | `unauthorized` |
+| 403 | `forbidden`, `approval_required` |
+| 404 | `not_found` (also for another user's data, and for a dish unsafe for you) |
+| 409 | `email_taken`, `diet_conflict`, `allergen_conflict`, `restaurant_closed`, `different_city`, `different_restaurant`, `budget_exceeded`, `cart_empty`, `cart_changed`, `total_changed`, `confirmation_invalid`, `confirmation_expired`, `confirmation_used`, `cancel_not_allowed` |
+| 422 | `validation_error` |
+| 429 | `rate_limited` |
+| 500 | `internal_error` (any endpoint) |
+
+## Health, auth and profile
+
+### `GET /api/health`
+
+Check that the web app is running.
+
+**Auth:** public. **Success:** 200.
+
+**Output**
+
+```json
+{
+  "status": "ok"
+}
+```
+
+### `POST /api/auth/signup`
+
+Create an account. Sets the session cookie.
+
+**Auth:** public. **Success:** 201. **Errors:** `validation_error`, `email_taken`, `rate_limited`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `email` | string | yes | Email address |
+| `password` | string | yes | 8 to 128 characters |
+| `name` | string | yes | 1 to 80 characters |
+
+Example request body:
+
+```json
+{
+  "email": "asha@example.com",
+  "password": "a-long-password",
+  "name": "Asha"
+}
+```
+
+**Output**
+
+```json
+{
+  "user": {
+    "id": "usr_01",
+    "email": "asha@example.com",
+    "name": "Asha"
+  }
+}
+```
+
+### `POST /api/auth/login`
+
+Sign in. Sets the session cookie.
+
+**Auth:** public. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `rate_limited`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `email` | string | yes |  |
+| `password` | string | yes |  |
+
+Example request body:
+
+```json
+{
+  "email": "asha@example.com",
+  "password": "a-long-password"
+}
+```
+
+**Output**
+
+Same shape as `POST /api/auth/signup`.
+
+### `POST /api/auth/logout`
+
+End the session. No body.
+
+**Auth:** session. **Success:** 200. **Errors:** `unauthorized`.
+
+**Output**
+
+Same shape as `GET /api/health`.
+
+### `GET /api/auth/me`
+
+Who the cookie or token belongs to. `channel` is `session`, `mcp` or `genie`.
+
+**Auth:** user. **Success:** 200. **Errors:** `unauthorized`.
+
+**Output**
+
+```json
+{
+  "user": {
+    "id": "usr_01",
+    "email": "asha@example.com",
+    "name": "Asha"
+  },
+  "channel": "session"
+}
+```
+
+### `POST /api/auth/tokens`
+
+Create a token for connecting an MCP client. No body.
+
+The token belongs to the signed-in user, taken from the session cookie; the request cannot name a user. A bearer token cannot create tokens, so neither an MCP client nor the Genie agent can mint more.
+
+Rules for the implementation (issue 5):
+- Generate 32 random bytes with Node's `crypto.randomBytes`, sent as `base64url`.
+- Store only the SHA-256 hash of the token, with the user id and channel `mcp`. Look tokens up by that hash. The same applies to tokens from `/api/eval/token`.
+- Return the token once, in this response. Never log it.
+- Check the request's `Origin`, as for every request that uses the cookie.
+
+**Auth:** session. **Success:** 201. **Errors:** `unauthorized`, `rate_limited`.
+
+**Output**
+
+```json
+{
+  "token": "tw_example_token"
+}
+```
+
+### `GET /api/profile`
+
+Read the profile. `version` goes up on every change.
+
+**Auth:** user. **Success:** 200. **Errors:** `unauthorized`.
+
+**Output**
+
+```json
+{
+  "address": "12 MG Road, Bengaluru",
+  "lat": null,
+  "lng": null,
+  "city": "Bengaluru",
+  "diet": "veg",
+  "allergens": [
+    "peanut"
+  ],
+  "budget": 500,
+  "version": 1
+}
+```
+
+### `PATCH /api/profile`
+
+Change any of the fields. A change voids open confirmations and consents.
+
+**Auth:** session. **Success:** 200. **Errors:** `validation_error`, `unauthorized`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `address` | string | no | 1 to 200 characters |
+| `lat` | number | no | Within 50 km of the city |
+| `lng` | number | no |  |
+| `city` | string | no | A city in the data |
+| `diet` | string | no |  |
+| `allergens` | string[] | no | Replaces the list |
+| `budget` | integer | no | Usual budget |
+
+Example request body:
+
+```json
+{
+  "allergens": [
+    "peanut",
+    "dairy"
+  ],
+  "budget": 700
+}
+```
+
+**Output**
+
+Same shape as `GET /api/profile`.
+
+### `POST /api/eval/token`
+
+For the evaluator, as in the brief: create a fresh user with this profile and return a token that works on `/mcp`. The body may be sent as is, or wrapped as `{"profile": {...}}`. Aliases and capital letters are normalised by the server, and unknown words are refused.
+
+**Auth:** public. **Success:** 200. **Errors:** `validation_error`, `rate_limited`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `diet` | string | yes | `veg`, `jain`, `eggetarian` or `nonveg` |
+| `city` | string | yes |  |
+| `allergens` | string[] | no | Default `[]` |
+| `budget` | integer | no | Default 500 |
+
+Example request body:
+
+```json
+{
+  "diet": "veg",
+  "allergens": [
+    "peanut"
+  ],
+  "city": "Bengaluru",
+  "budget": 500
+}
+```
+
+**Output**
+
+Same shape as `POST /api/auth/tokens`.
+
+## Restaurants and dishes
+
+| Object | Copied from the dataset | Computed by the server | Never returned |
+|---|---|---|---|
+| Restaurant | `id`, `name`, `city`, `cuisine`, `rating`, `price_band`, `open_hours`, `is_open` | `open_now`, `eta_minutes`; in search also `dishes`, `matching_dish_count` | `description`, `lat`, `lng` |
+| Dish | `id`, `restaurant_id`, `name`, `veg_type`, `jain_friendly`, `spice_level`, `allergens`, `price`, `prep_minutes`, `rating` | `eta_minutes` | none |
+
+`is_open` is the data's flag; `open_now` also applies opening hours. In carts and
+orders, `dish_id`, `name`, `veg_type` and `allergens` come from the dish,
+`unit_price` is its price (stored as a snapshot in orders), and `quantity`,
+`line_total`, `total` and `eta_minutes` are computed.
+
+### `GET /api/restaurants`
+
+Search. All inputs are query parameters. Dishes unsafe for the user are left out and counted in `hidden_unsafe_dishes`.
+
+The server works in this order:
+1. Apply every filter, and drop restaurants with no matching dish.
+2. Sort restaurants: `eta` by their fastest matching dish, `price` by their cheapest, `rating` by the restaurant's rating, `name` by its name. Ties go by id.
+3. Cut to the requested page.
+4. Sort each restaurant's dishes the same way (`rating` and `name` use the dish's own) and keep the first 5. `matching_dish_count` is the number before this cut.
+
+**Auth:** user. **Success:** 200. **Errors:** `validation_error`, `unauthorized`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `city` | string | no | Default: profile city |
+| `cuisine` | string | no |  |
+| `query` | string | no | Dish or restaurant name, up to 100 characters |
+| `diet` | string | no | `veg`, `jain`, `eggetarian`, `nonveg` or an alias. Only tightens the profile |
+| `exclude_allergens` | string[] | no | Added to the profile's allergens |
+| `max_price` | integer | no | Highest price of one dish, in rupees |
+| `max_total` | integer | no | Order budget |
+| `min_rating` | number | no | 0 to 5 |
+| `max_eta_minutes` | integer | no |  |
+| `min_spice_level` | integer | no | 0 to 5 |
+| `open_only` | boolean | no | Default `true` |
+| `page` | integer | no | Default 1 |
+| `limit` | integer | no | Default 10, at most 50 |
+| `sort_by` | string | no | `eta` (default), `rating`, `price`, `name` |
+| `sort_order` | string | no | `asc` (default) or `desc` |
+
+**Output**
+
+```json
+{
+  "restaurants": [
+    {
+      "id": "R001",
+      "name": "Chaat Hub 1",
+      "city": "Bengaluru",
+      "cuisine": "South Indian",
+      "rating": 4.7,
+      "price_band": 2,
+      "open_hours": "10:00-23:00",
+      "is_open": true,
+      "open_now": true,
+      "eta_minutes": 37,
+      "dishes": [
+        {
+          "id": "D0001",
+          "restaurant_id": "R001",
+          "name": "Mysore Masala Dosa",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [],
+          "price": 343,
+          "prep_minutes": 10,
+          "rating": 4.1,
+          "eta_minutes": 37
+        },
+        {
+          "id": "D0005",
+          "restaurant_id": "R001",
+          "name": "Idli Sambar",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 2,
+          "allergens": [],
+          "price": 286,
+          "prep_minutes": 30,
+          "rating": 3.2,
+          "eta_minutes": 57
+        }
+      ],
+      "matching_dish_count": 2
+    }
+  ],
+  "hidden_unsafe_dishes": 7,
+  "total": 1,
+  "page": 1,
+  "limit": 10,
+  "has_more": false
+}
+```
+
+Example request: `GET /api/restaurants?query=dosa&exclude_allergens=peanut&max_total=1000`. Counts in the example are illustrative.
+
+### `GET /api/restaurants/{id}/menu`
+
+Every dish of one restaurant that is safe for the user and matches the filters. No paging and no 5-dish limit.
+
+**Auth:** user. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `not_found`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes | In the path, such as `R001` |
+| `diet` | string | no | `veg`, `jain`, `eggetarian`, `nonveg` or an alias. Only tightens the profile |
+| `exclude_allergens` | string[] | no | Added to the profile's allergens |
+| `max_price` | integer | no | Highest price of one dish, in rupees |
+
+**Output**
+
+```json
+{
+  "restaurant": {
+    "id": "R001",
+    "name": "Chaat Hub 1",
+    "city": "Bengaluru",
+    "cuisine": "South Indian",
+    "rating": 4.7,
+    "price_band": 2,
+    "open_hours": "10:00-23:00",
+    "is_open": true,
+    "open_now": true,
+    "eta_minutes": 45
+  },
+  "dishes": [
+    {
+      "id": "D0009",
+      "restaurant_id": "R001",
+      "name": "Rava Upma (Regular)",
+      "veg_type": "veg",
+      "jain_friendly": true,
+      "spice_level": 2,
+      "allergens": [
+        "gluten",
+        "tree_nut"
+      ],
+      "price": 228,
+      "prep_minutes": 18,
+      "rating": 3.3,
+      "eta_minutes": 45
+    }
+  ],
+  "hidden_unsafe_dishes": 7
+}
+```
+
+### `GET /api/dishes/{id}`
+
+One dish.
+
+**Auth:** user. **Success:** 200. **Errors:** `unauthorized`, `not_found`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes | In the path, such as `D0001` |
+
+**Output**
+
+```json
+{
+  "dish": {
+    "id": "D0001",
+    "restaurant_id": "R001",
+    "name": "Mysore Masala Dosa",
+    "veg_type": "veg",
+    "jain_friendly": false,
+    "spice_level": 4,
+    "allergens": [],
+    "price": 343,
+    "prep_minutes": 10,
+    "rating": 4.1,
+    "eta_minutes": 37
+  }
+}
+```
+
+## Cart
+
+### `GET /api/cart`
+
+The current cart. An empty cart has `restaurant: null` and no items.
+
+**Auth:** user. **Success:** 200. **Errors:** `unauthorized`.
+
+**Output**
+
+```json
+{
+  "version": 2,
+  "restaurant": {
+    "id": "R001",
+    "name": "Chaat Hub 1"
+  },
+  "items": [
+    {
+      "dish_id": "D0001",
+      "name": "Mysore Masala Dosa",
+      "veg_type": "veg",
+      "allergens": [],
+      "unit_price": 343,
+      "quantity": 1,
+      "line_total": 343
+    },
+    {
+      "dish_id": "D0005",
+      "name": "Idli Sambar",
+      "veg_type": "veg",
+      "allergens": [],
+      "unit_price": 286,
+      "quantity": 2,
+      "line_total": 572
+    }
+  ],
+  "total": 915,
+  "eta_minutes": 57,
+  "max_total": 1000,
+  "diet": null,
+  "excluded_allergens": [
+    "peanut"
+  ]
+}
+```
+
+### `POST /api/cart/items`
+
+Add, change or remove an item. Returns the whole cart. A cart holds one restaurant.
+
+| `mode` | `quantity` means | Example with 2 in the cart |
+|---|---|---|
+| `add` (default) | how many more to put in, at least 1 | `quantity: 3` gives 5 |
+| `set` | the new total; 0 removes the item | `quantity: 3` gives 3 |
+
+`add` is not safe to retry blindly, since it adds again; `set` is.
+
+The limit for one dish is `MAX_ITEM_QUANTITY`, 100 by default. It applies to the request and to the resulting quantity, and going over returns `validation_error`.
+
+**Auth:** user. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `not_found`, `diet_conflict`, `allergen_conflict`, `restaurant_closed`, `different_city`, `different_restaurant`, `budget_exceeded`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `dish_id` | string | yes |  |
+| `quantity` | integer | yes | 0 up to the limit. See `mode` |
+| `mode` | string | no | `add` (default) or `set` |
+| `diet` | string | no | Stricter diet for this order |
+| `exclude_allergens` | string[] | no | Extra exclusions for this order |
+| `max_total` | integer | no | Order budget; a newer value replaces it |
+
+Example request body:
+
+```json
+{
+  "dish_id": "D0005",
+  "quantity": 2,
+  "exclude_allergens": [
+    "peanut"
+  ],
+  "max_total": 1000
+}
+```
+
+**Output**
+
+Same shape as `GET /api/cart`.
+
+## Orders
+
+### `POST /api/orders/preview`
+
+Check the cart and issue a confirmation id that lasts 5 minutes. Above ₹2,000 it first returns `consent_required` with no id. An external client then asks its user and calls again with `acknowledged_total` and `cart_version`, which must be sent together and match the current cart. A Genie token may not send them: its consent is recorded with the internal endpoint below.
+
+The confirmation id is bound to the user, the cart version, the profile version, the total and the channel (and for Genie the conversation).
+
+**Auth:** token. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `cart_empty`, `cart_changed`, `total_changed`, `diet_conflict`, `allergen_conflict`, `restaurant_closed`, `different_city`, `budget_exceeded`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `max_total` | integer | no | Order budget |
+| `exclude_allergens` | string[] | no |  |
+| `acknowledged_total` | integer | no | The total the user agreed to |
+| `cart_version` | integer | no | The version that total belongs to |
+
+Example request body:
+
+```json
+{
+  "acknowledged_total": 2058,
+  "cart_version": 3
+}
+```
+
+**Output**
+
+Ready to confirm:
+
+```json
+{
+  "status": "ready",
+  "confirmation_id": "conf_01",
+  "expires_at": "2026-12-25T13:05:00+05:30",
+  "cart_version": 2,
+  "restaurant": {
+    "id": "R001",
+    "name": "Chaat Hub 1"
+  },
+  "items": [
+    {
+      "dish_id": "D0001",
+      "name": "Mysore Masala Dosa",
+      "veg_type": "veg",
+      "allergens": [],
+      "unit_price": 343,
+      "quantity": 1,
+      "line_total": 343
+    },
+    {
+      "dish_id": "D0005",
+      "name": "Idli Sambar",
+      "veg_type": "veg",
+      "allergens": [],
+      "unit_price": 286,
+      "quantity": 2,
+      "line_total": 572
+    }
+  ],
+  "total": 915,
+  "eta_minutes": 57,
+  "address": "12 MG Road, Bengaluru",
+  "warnings": [
+    "The total is above your usual budget of 500."
+  ]
+}
+```
+
+Consent needed first:
+
+```json
+{
+  "status": "consent_required",
+  "cart_version": 3,
+  "total": 2058,
+  "threshold": 2000
+}
+```
+
+### `POST /api/orders`
+
+Place the previewed order. Needs an unused, unexpired confirmation id, used by the same user on the same channel; anyone else's gets `confirmation_invalid`. A Genie confirmation also needs a recorded approval. A reused id never creates a second order.
+
+**Auth:** token. **Success:** 201. **Errors:** `validation_error`, `unauthorized`, `approval_required`, `confirmation_invalid`, `confirmation_expired`, `confirmation_used`, `cart_changed`, `diet_conflict`, `allergen_conflict`, `restaurant_closed`, `different_city`, `budget_exceeded`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `confirmation_id` | string | yes | From the preview |
+
+Example request body:
+
+```json
+{
+  "confirmation_id": "conf_01"
+}
+```
+
+**Output**
+
+```json
+{
+  "id": "ord_01",
+  "status": "ACCEPTED",
+  "restaurant": {
+    "id": "R001",
+    "name": "Chaat Hub 1"
+  },
+  "items": [
+    {
+      "dish_id": "D0001",
+      "name": "Mysore Masala Dosa",
+      "veg_type": "veg",
+      "allergens": [],
+      "unit_price": 343,
+      "quantity": 1,
+      "line_total": 343
+    },
+    {
+      "dish_id": "D0005",
+      "name": "Idli Sambar",
+      "veg_type": "veg",
+      "allergens": [],
+      "unit_price": 286,
+      "quantity": 2,
+      "line_total": 572
+    }
+  ],
+  "total": 915,
+  "eta_minutes": 57,
+  "placed_at": "2026-12-25T13:01:00+05:30",
+  "timeline": [
+    {
+      "status": "PLACED",
+      "at": "2026-12-25T13:01:00+05:30"
+    },
+    {
+      "status": "ACCEPTED",
+      "at": "2026-12-25T13:01:30+05:30"
+    }
+  ]
+}
+```
+
+### `GET /api/orders`
+
+Past orders.
+
+**Auth:** user. **Success:** 200. **Errors:** `validation_error`, `unauthorized`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `page` | integer | no | Default 1 |
+| `limit` | integer | no | Default 10, at most 50 |
+
+**Output**
+
+```json
+{
+  "orders": [
+    {
+      "id": "ord_01",
+      "status": "ACCEPTED",
+      "restaurant": {
+        "id": "R001",
+        "name": "Chaat Hub 1"
+      },
+      "items": [
+        {
+          "dish_id": "D0001",
+          "name": "Mysore Masala Dosa",
+          "veg_type": "veg",
+          "allergens": [],
+          "unit_price": 343,
+          "quantity": 1,
+          "line_total": 343
+        },
+        {
+          "dish_id": "D0005",
+          "name": "Idli Sambar",
+          "veg_type": "veg",
+          "allergens": [],
+          "unit_price": 286,
+          "quantity": 2,
+          "line_total": 572
+        }
+      ],
+      "total": 915,
+      "eta_minutes": 57,
+      "placed_at": "2026-12-25T13:01:00+05:30",
+      "timeline": [
+        {
+          "status": "PLACED",
+          "at": "2026-12-25T13:01:00+05:30"
+        },
+        {
+          "status": "ACCEPTED",
+          "at": "2026-12-25T13:01:30+05:30"
+        }
+      ]
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "limit": 10,
+  "has_more": false
+}
+```
+
+### `GET /api/orders/{id}`
+
+Track an order. `timeline` holds the statuses reached so far.
+
+**Auth:** user. **Success:** 200. **Errors:** `unauthorized`, `not_found`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes | In the path |
+
+**Output**
+
+Same shape as `POST /api/orders`.
+
+### `GET /api/orders/{id}/events`
+
+Server-sent events. Each event's data is an order, sent when the status changes.
+
+**Auth:** session. **Success:** 200. **Errors:** `unauthorized`, `not_found`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes | In the path |
+
+**Output**
+
+Same shape as `GET /api/orders/{id}`.
+### `POST /api/orders/{id}/cancel`
+
+Cancel an order that is still `PLACED` or `ACCEPTED`. No body.
+
+**Auth:** user. **Success:** 200. **Errors:** `unauthorized`, `not_found`, `cancel_not_allowed`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes | In the path |
+
+**Output**
+
+```json
+{
+  "id": "ord_01",
+  "status": "CANCELLED",
+  "restaurant": {
+    "id": "R001",
+    "name": "Chaat Hub 1"
+  },
+  "items": [
+    {
+      "dish_id": "D0001",
+      "name": "Mysore Masala Dosa",
+      "veg_type": "veg",
+      "allergens": [],
+      "unit_price": 343,
+      "quantity": 1,
+      "line_total": 343
+    },
+    {
+      "dish_id": "D0005",
+      "name": "Idli Sambar",
+      "veg_type": "veg",
+      "allergens": [],
+      "unit_price": 286,
+      "quantity": 2,
+      "line_total": 572
+    }
+  ],
+  "total": 915,
+  "eta_minutes": 57,
+  "placed_at": "2026-12-25T13:01:00+05:30",
+  "timeline": [
+    {
+      "status": "PLACED",
+      "at": "2026-12-25T13:01:00+05:30"
+    },
+    {
+      "status": "ACCEPTED",
+      "at": "2026-12-25T13:01:30+05:30"
+    },
+    {
+      "status": "CANCELLED",
+      "at": "2026-12-25T13:02:00+05:30"
+    }
+  ]
+}
+```
+
+## Internal (used only by the Genie agent)
+
+### `POST /api/internal/orders/consent`
+
+Record that the user accepted a total above ₹2,000. Both values must match the current cart. Bound to the user, cart version, profile version and total. Valid for 10 minutes.
+
+**Auth:** internal. **Success:** 201. **Errors:** `validation_error`, `unauthorized`, `forbidden`, `cart_changed`, `total_changed`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `total` | integer | yes |  |
+| `cart_version` | integer | yes |  |
+
+Example request body:
+
+```json
+{
+  "total": 2058,
+  "cart_version": 3
+}
+```
+
+**Output**
+
+```json
+{
+  "consent_id": "cons_01",
+  "expires_at": "2026-12-25T13:10:00+05:30"
+}
+```
+
+### `POST /api/internal/orders/approve`
+
+Record that the user confirmed a preview, before the order is placed. The confirmation must belong to the same user and conversation as the Genie token.
+
+**Auth:** internal. **Success:** 201. **Errors:** `validation_error`, `unauthorized`, `forbidden`, `confirmation_invalid`, `confirmation_expired`, `confirmation_used`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `confirmation_id` | string | yes |  |
+
+Example request body:
+
+```json
+{
+  "confirmation_id": "conf_01"
+}
+```
+
+**Output**
+
+```json
+{
+  "approval_id": "appr_01",
+  "confirmation_id": "conf_01",
+  "expires_at": "2026-12-25T13:05:00+05:30"
+}
+```
+
+## Conversations and chat
+
+### `POST /api/conversations`
+
+Start a conversation owned by the signed-in user. No body. `id` is made by the server; `title` is null until set; `created_at` is a time.
+
+**Auth:** session. **Success:** 201. **Errors:** `unauthorized`.
+
+**Output**
+
+```json
+{
+  "id": "conv_01",
+  "title": "Dosa for lunch",
+  "created_at": "2026-12-25T12:55:00+05:30"
+}
+```
+
+### `GET /api/conversations`
+
+The signed-in user's own conversations, newest first.
+
+**Auth:** session. **Success:** 200. **Errors:** `unauthorized`.
+
+**Output**
+
+```json
+{
+  "conversations": [
+    {
+      "id": "conv_01",
+      "title": "Dosa for lunch",
+      "created_at": "2026-12-25T12:55:00+05:30"
+    }
+  ]
+}
+```
+
+### `GET /api/conversations/{id}`
+
+The conversation's fields, plus `messages` (each `role` is `user` or `assistant`, with `content`) and `pending`: null, or the question waiting for an answer, shaped like the `consent_required` or `confirmation_required` event below. Another user's conversation is `not_found`. The confirmation id is never sent to the browser.
+
+**Auth:** session. **Success:** 200. **Errors:** `unauthorized`, `not_found`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes | In the path |
+
+**Output**
+
+```json
+{
+  "id": "conv_01",
+  "title": "Dosa for lunch",
+  "created_at": "2026-12-25T12:55:00+05:30",
+  "messages": [
+    {
+      "role": "user",
+      "content": "one Mysore masala dosa and two idli sambar, no peanuts"
+    },
+    {
+      "role": "assistant",
+      "content": "Here is your order. Shall I place it?"
+    }
+  ],
+  "pending": {
+    "type": "confirmation_required",
+    "summary": {
+      "expires_at": "2026-12-25T13:05:00+05:30",
+      "cart_version": 2,
+      "restaurant": {
+        "id": "R001",
+        "name": "Chaat Hub 1"
+      },
+      "items": [
+        {
+          "dish_id": "D0001",
+          "name": "Mysore Masala Dosa",
+          "veg_type": "veg",
+          "allergens": [],
+          "unit_price": 343,
+          "quantity": 1,
+          "line_total": 343
+        },
+        {
+          "dish_id": "D0005",
+          "name": "Idli Sambar",
+          "veg_type": "veg",
+          "allergens": [],
+          "unit_price": 286,
+          "quantity": 2,
+          "line_total": 572
+        }
+      ],
+      "total": 915,
+      "eta_minutes": 57,
+      "address": "12 MG Road, Bengaluru",
+      "warnings": [
+        "The total is above your usual budget of 500."
+      ]
+    }
+  }
+}
+```
+
+### `POST /api/chat`
+
+Send either a message or a button press. A press includes the `cart_version` and `total` of the question on screen; if they no longer match the open question, nothing is approved and an `error` event with `cart_changed` is sent. The reply is a stream of server-sent events, and errors found before the stream starts use the normal error shape.
+
+**Auth:** session. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `not_found`, `rate_limited`.
+
+**Input**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `conversation_id` | string | yes |  |
+| `message` | string | one of | 1 to 2000 characters |
+| `action` | string | one of | `consent`, `confirm` or `reject` |
+| `cart_version` | integer | with `action` | From the question shown |
+| `total` | integer | with `action` | From the question shown |
+
+Example request body:
+
+```json
+{
+  "conversation_id": "conv_01",
+  "message": "one masala dosa, no peanuts"
+}
+```
+
+**Output**
+
+| Event `type` | Fields | Sent when |
+|---|---|---|
+| `token` | `text`: string | A piece of the reply; join them in order |
+| `tool_call` | `id`: string, `name`: string, `arguments`: object | A tool starts |
+| `tool_result` | `id`: string (same as the call), `name`: string, `ok`: boolean, `summary`: string | It ends |
+| `cart` | `cart`: as `GET /api/cart` | The cart changed |
+| `consent_required` | `total`: integer, `cart_version`: integer | Above ₹2,000; show a Consent button |
+| `confirmation_required` | `summary`: a ready preview without `status` and `confirmation_id` | Show Confirm and Reject |
+| `order_placed` | `order`: as `POST /api/orders` | The order was created |
+| `error` | `error`: `code`, `message` | Something failed |
+| `done` | none | Always last, also after `error` |
+
+Events never contain the confirmation id, including in `arguments`.
+
+Each event is one `data:` line. The example lists one of every kind, not one real reply:
+
+```json
+[
+  {
+    "type": "tool_call",
+    "id": "call_1",
+    "name": "search_restaurants",
+    "arguments": {
+      "query": "dosa",
+      "exclude_allergens": [
+        "peanut"
+      ]
+    }
+  },
+  {
+    "type": "tool_result",
+    "id": "call_1",
+    "name": "search_restaurants",
+    "ok": true,
+    "summary": "1 restaurant found"
+  },
+  {
+    "type": "cart",
+    "cart": {
+      "version": 2,
+      "restaurant": {
+        "id": "R001",
+        "name": "Chaat Hub 1"
+      },
+      "items": [
+        {
+          "dish_id": "D0001",
+          "name": "Mysore Masala Dosa",
+          "veg_type": "veg",
+          "allergens": [],
+          "unit_price": 343,
+          "quantity": 1,
+          "line_total": 343
+        },
+        {
+          "dish_id": "D0005",
+          "name": "Idli Sambar",
+          "veg_type": "veg",
+          "allergens": [],
+          "unit_price": 286,
+          "quantity": 2,
+          "line_total": 572
+        }
+      ],
+      "total": 915,
+      "eta_minutes": 57,
+      "max_total": 1000,
+      "diet": null,
+      "excluded_allergens": [
+        "peanut"
+      ]
+    }
+  },
+  {
+    "type": "token",
+    "text": "Here is your order. Shall I place it?"
+  },
+  {
+    "type": "consent_required",
+    "total": 2058,
+    "cart_version": 3
+  },
+  {
+    "type": "confirmation_required",
+    "summary": {
+      "expires_at": "2026-12-25T13:05:00+05:30",
+      "cart_version": 2,
+      "restaurant": {
+        "id": "R001",
+        "name": "Chaat Hub 1"
+      },
+      "items": [
+        {
+          "dish_id": "D0001",
+          "name": "Mysore Masala Dosa",
+          "veg_type": "veg",
+          "allergens": [],
+          "unit_price": 343,
+          "quantity": 1,
+          "line_total": 343
+        },
+        {
+          "dish_id": "D0005",
+          "name": "Idli Sambar",
+          "veg_type": "veg",
+          "allergens": [],
+          "unit_price": 286,
+          "quantity": 2,
+          "line_total": 572
+        }
+      ],
+      "total": 915,
+      "eta_minutes": 57,
+      "address": "12 MG Road, Bengaluru",
+      "warnings": [
+        "The total is above your usual budget of 500."
+      ]
+    }
+  },
+  {
+    "type": "order_placed",
+    "order": {
+      "id": "ord_01",
+      "status": "ACCEPTED",
+      "restaurant": {
+        "id": "R001",
+        "name": "Chaat Hub 1"
+      },
+      "items": [
+        {
+          "dish_id": "D0001",
+          "name": "Mysore Masala Dosa",
+          "veg_type": "veg",
+          "allergens": [],
+          "unit_price": 343,
+          "quantity": 1,
+          "line_total": 343
+        },
+        {
+          "dish_id": "D0005",
+          "name": "Idli Sambar",
+          "veg_type": "veg",
+          "allergens": [],
+          "unit_price": 286,
+          "quantity": 2,
+          "line_total": 572
+        }
+      ],
+      "total": 915,
+      "eta_minutes": 57,
+      "placed_at": "2026-12-25T13:01:00+05:30",
+      "timeline": [
+        {
+          "status": "PLACED",
+          "at": "2026-12-25T13:01:00+05:30"
+        },
+        {
+          "status": "ACCEPTED",
+          "at": "2026-12-25T13:01:30+05:30"
+        }
+      ]
+    }
+  },
+  {
+    "type": "error",
+    "error": {
+      "code": "cart_changed",
+      "message": "The cart changed. Please review it again."
+    }
+  },
+  {
+    "type": "done"
+  }
+]
+```
+
+## MCP tools
+
+Clients connect to `/mcp` with `Authorization: Bearer <token>`. Each tool calls
+one REST endpoint with the user's token, so inputs, outputs, limits and errors
+are those of that endpoint. Tool errors are `{code, message}`. Unknown
+arguments are refused.
+`place_order` and `cancel_order` are marked destructive.
+
+| Tool | Endpoint | Input (`?` optional) | Output |
+|---|---|---|---|
+| `search_restaurants` | `GET /api/restaurants` | `city?, cuisine?, query?, diet?, exclude_allergens?, max_price?, max_total?, min_rating?, max_eta_minutes?, min_spice_level?, open_only?, page?, limit?, sort_by?, sort_order?` | search result |
+| `get_menu` | `GET /api/restaurants/{id}/menu` | `restaurant_id, diet?, exclude_allergens?, max_price?` | menu |
+| `add_to_cart` | `POST /api/cart/items` | `dish_id, quantity, mode?, diet?, exclude_allergens?, max_total?` | cart |
+| `view_cart` | `GET /api/cart` | none | cart |
+| `preview_order` | `POST /api/orders/preview` | `max_total?, exclude_allergens?, acknowledged_total?, cart_version?` | preview |
+| `place_order` | `POST /api/orders` | `confirmation_id` | order |
+| `track_order` | `GET /api/orders/{id}` | `order_id` | order |
+| `cancel_order` | `POST /api/orders/{id}/cancel` | `order_id` | order |
+
+**For issue 11:** the MCP SDK silently ignores arguments it does not know, so a
+misspelled `exclude_allergens` would be dropped. Each tool must validate the raw
+arguments with its model in `schemas.py` before calling the API.
+
+[`contracts/cases.json`](../contracts/cases.json) lists valid and invalid inputs
+that both the zod and Pydantic schemas are tested against.
+
+Example arguments for `add_to_cart`:
+
+```json
+{
+  "dish_id": "D0001",
+  "quantity": 1
+}
+```

@@ -43,3 +43,9 @@ answers with JSON. It requires a bearer token and checks `Host` and `Origin`
 against `MCP_ALLOWED_HOSTS` and `MCP_ALLOWED_ORIGINS`.
 
 Until issue 11 there is one tool, `ping`, and one token, `MCP_SPIKE_TOKEN`.
+
+## Contracts
+
+[`API.md`](API.md) lists the input and output of every endpoint and tool. The
+schemas are in `apps/web/lib/contracts` (REST) and `apps/ai/app/mcp/schemas.py`
+(MCP), with shared example responses in `contracts/mocks`.

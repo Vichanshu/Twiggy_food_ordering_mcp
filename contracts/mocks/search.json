@@ -1,0 +1,50 @@
+{
+  "restaurants": [
+    {
+      "id": "R001",
+      "name": "Chaat Hub 1",
+      "city": "Bengaluru",
+      "cuisine": "South Indian",
+      "rating": 4.7,
+      "price_band": 2,
+      "open_hours": "10:00-23:00",
+      "is_open": true,
+      "open_now": true,
+      "eta_minutes": 37,
+      "dishes": [
+        {
+          "id": "D0001",
+          "restaurant_id": "R001",
+          "name": "Mysore Masala Dosa",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [],
+          "price": 343,
+          "prep_minutes": 10,
+          "rating": 4.1,
+          "eta_minutes": 37
+        },
+        {
+          "id": "D0005",
+          "restaurant_id": "R001",
+          "name": "Idli Sambar",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 2,
+          "allergens": [],
+          "price": 286,
+          "prep_minutes": 30,
+          "rating": 3.2,
+          "eta_minutes": 57
+        }
+      ],
+      "matching_dish_count": 2
+    }
+  ],
+  "hidden_unsafe_dishes": 7,
+  "total": 1,
+  "page": 1,
+  "limit": 10,
+  "has_more": false
+}
