@@ -7,7 +7,7 @@
 | Service | Path | Built so far |
 |---|---|---|
 | Web app and REST | `apps/web` | Placeholder page, `/api/health` |
-| Agent and MCP | `apps/ai` | `/health`; `app/agent` and `app/mcp` are empty |
+| Agent and MCP | `apps/ai` | `/health`; `/mcp` with a test tool; `app/agent` is empty |
 
 ## Database and migration ownership
 
@@ -31,5 +31,15 @@ new connection points, such as the LangGraph saver, must do the same.
 
 ## Health
 
-Both endpoints return `database` as `ok`, `not_configured` or `error` (HTTP
-503). Connection details are never returned.
+The web app's `/api/health` returns `{"status": "ok"}` and checks nothing else.
+The Python service's `/health` also returns `database` as `ok`,
+`not_configured` or `error` (HTTP 503), without connection details.
+
+## MCP endpoint
+
+Clients call `/mcp` on the web app, which rewrites to the Python service
+(`AI_SERVICE_URL`, read when the web app is built). The server is stateless and
+answers with JSON. It requires a bearer token and checks `Host` and `Origin`
+against `MCP_ALLOWED_HOSTS` and `MCP_ALLOWED_ORIGINS`.
+
+Until issue 11 there is one tool, `ping`, and one token, `MCP_SPIKE_TOKEN`.

@@ -13,6 +13,37 @@ Verified:
 - Both apps connect to Neon: `/api/health` and `/health` report `database: ok`
 - A clean copy installs from the lockfiles and passes all checks
 
-Follow-up for issue 19: the health endpoints open a database connection per
-call, so rate limit them or restrict them at ingress before public deployment.
+Follow-up for issue 19: the Python `/health` opens a database connection per
+call, so rate limit it or restrict it at ingress before public deployment.
 
+Changed during issue 2: the web `/api/health` no longer checks the database.
+
+## Issue 2: MCP client, server and proxy compatibility (2026-12-24)
+
+One `mcp` 1.30.0 server in the Python service, tested locally through the
+Next.js `/mcp` rewrite.
+
+| Client | Result |
+|---|---|
+| `langchain-mcp-adapters` 0.3.2 (`mcp` 1.30.0) | listed and called the tool |
+| MCP Inspector 2.20.0 (CLI) | listed and called the tool |
+| `mcp` 2.4.1 client (newest) | connected; fell back to protocol 2025-11-25 |
+| VS Code 1.113.0 (agent mode, 2026-12-25) | listed and called the tool |
+
+| Check | Result |
+|---|---|
+| Headers (`Authorization`, `Accept`, `MCP-*`, `Origin`) | arrive unchanged |
+| `Host` seen by the Python service | the service's own host, not the web app's |
+| `/mcp` redirect | none (`/mcp/` redirects to `/mcp` with 308) |
+| Missing or wrong token | 401 with `WWW-Authenticate` |
+| Unknown `Host` / `Origin` | 421 / 403 |
+| `GET` / `DELETE` | 405 |
+| SSE through the rewrite (`next dev` and `next start`) | not buffered |
+
+Found and fixed: the SDK answered `GET` with a stream that never sent anything,
+so the service now returns 405.
+
+Limitation: the server does not speak protocol 2026-07-28. A client that offers
+only that version, with no fallback, cannot connect.
+
+Not tested: the rewrite on Vercel (issue 12).
