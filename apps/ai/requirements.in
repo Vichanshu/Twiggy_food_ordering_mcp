@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+pydantic-settings
+httpx
+# langchain-mcp-adapters requires the 1.x MCP SDK.
+mcp>=1.28,<2
+langchain-mcp-adapters
+langgraph
+langgraph-checkpoint-postgres
+psycopg[binary,pool]

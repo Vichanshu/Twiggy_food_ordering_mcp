@@ -1,0 +1,12 @@
+// Application tables only. Prisma owns the `public` schema.
+// The `langgraph` schema belongs to LangGraph; never add it here.
+// Models are added in issue 3.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
