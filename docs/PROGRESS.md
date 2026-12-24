@@ -12,3 +12,7 @@ Done:
 Verified:
 - Both apps connect to Neon: `/api/health` and `/health` report `database: ok`
 - A clean copy installs from the lockfiles and passes all checks
+
+Follow-up for issue 19: the health endpoints open a database connection per
+call, so rate limit them or restrict them at ingress before public deployment.
+

@@ -64,3 +64,8 @@ hashes, on Python 3.13 and Node 24.
 **Why:** `prisma` 8.0.1 has no matching `@prisma/client` release. The overrides
 clear `npm audit` findings in Prisma's tooling.
 
+## D11. Database connections verify the server (2026-12-24)
+**Decision:** Use `sslmode=verify-full`. Python enforces it in code with
+certifi's root certificates.
+**Why:** `require` encrypts but need not check who the server is.
+

@@ -20,6 +20,10 @@ Neon PostgreSQL for development and production.
 
 Neither tool may manage the other's schema.
 
+Database connections verify the server's certificate and host name
+(`verify-full`). The Python service enforces this in code using certifi's roots;
+new connection points, such as the LangGraph saver, must do the same.
+
 | Connection | Variable | Used by |
 |---|---|---|
 | Pooled | `DATABASE_URL` | the web app at runtime |
