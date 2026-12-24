@@ -1,0 +1,5 @@
+-c requirements.lock
+pip-tools
+pytest
+ruff
+mypy
