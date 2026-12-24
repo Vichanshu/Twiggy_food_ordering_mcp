@@ -14,6 +14,7 @@
   ],
   "pending": {
     "type": "confirmation_required",
+    "question_id": "q_confirm_01",
     "summary": {
       "expires_at": "2026-12-25T13:05:00+05:30",
       "cart_version": 2,

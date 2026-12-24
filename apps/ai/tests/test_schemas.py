@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
 from pydantic import BaseModel, ValidationError
 
 from app.mcp import schemas
@@ -79,6 +80,10 @@ def test_tool_inputs_refuse_unknown_fields_and_type_conversion(model: type[schem
     assert model.model_config["strict"] is True
 
 
+def test_place_order_still_takes_only_the_confirmation_id() -> None:
+    assert list(schemas.PlaceOrderInput.model_fields) == ["confirmation_id"]
+
+
 def test_tools_take_no_user_id() -> None:
     assert not any("user_id" in model.model_fields for model in TOOL_INPUTS.values())
 
@@ -98,9 +103,16 @@ def test_shared_input_case(tool: str, case: dict[str, Any]) -> None:
         TOOL_INPUTS[tool].model_validate(case["input"])
 
 
+def test_ready_preview_needs_the_address_field() -> None:
+    preview = load("mocks/preview-ready.json")
+    del preview["address"]
+    with pytest.raises(ValidationError):
+        schemas.PreviewOutput.model_validate(preview)
+
+
 @pytest.mark.parametrize("case", CASES["invalid_responses"], ids=lambda case: case["why"])
 def test_broken_response_is_refused(case: dict[str, Any]) -> None:
-    models: dict[str, type[schemas.Model]] = {
+    models: dict[str, type[BaseModel]] = {
         "cart": schemas.CartOutput,
         "preview-ready": schemas.PreviewOutput,
         "preview-consent": schemas.PreviewOutput,
@@ -109,3 +121,13 @@ def test_broken_response_is_refused(case: dict[str, Any]) -> None:
     response = load(f"mocks/{case['mock']}.json") | case["change"]
     with pytest.raises(ValidationError):
         models[case["mock"]].model_validate(response)
+
+
+@pytest.mark.parametrize(
+    ("tool", "case"), SHARED_INPUTS, ids=[f"{tool}: {case['why']}" for tool, case in SHARED_INPUTS]
+)
+def test_openapi_agrees_with_shared_input_case(tool: str, case: dict[str, Any]) -> None:
+    method, path = schemas.TOOL_ENDPOINTS[tool]
+    body = load("openapi.json")["paths"][path][method]["requestBody"]
+    schema = body["content"]["application/json"]["schema"]
+    assert Draft202012Validator(schema).is_valid(case["input"]) == case["valid"]

@@ -4,9 +4,17 @@ Outputs mirror the REST responses in apps/web/lib/contracts, and both are tested
 against the example files in contracts/mocks.
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    RootModel,
+    field_validator,
+    model_validator,
+)
 
 Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
 VegType = Literal["veg", "egg", "nonveg"]
@@ -14,6 +22,10 @@ Allergen = Literal["dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shell
 OrderStatus = Literal[
     "PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"
 ]
+
+Id = Annotated[str, Field(min_length=1)]
+# Money, counts, versions and minutes are never negative.
+Count = Annotated[int, Field(ge=0)]
 
 # The REST endpoint each tool calls.
 TOOL_ENDPOINTS = {
@@ -36,6 +48,13 @@ class Model(BaseModel):
 class Input(Model):
     # No type conversion, as in zod: "2" and true are not quantities.
     model_config = ConfigDict(extra="forbid", strict=True)
+
+
+def refuse_null(value: object) -> object:
+    """REST body fields may be left out but not sent as null. Runs only on sent values."""
+    if value is None:
+        raise ValueError("leave the field out instead of sending null")
+    return value
 
 
 # Inputs. Diet and allergens are plain strings because the server accepts aliases.
@@ -75,6 +94,8 @@ class AddToCartInput(Input):
     exclude_allergens: list[str] | None = None
     max_total: int | None = Field(None, gt=0)
 
+    _no_null = field_validator("diet", "exclude_allergens", "max_total", mode="before")(refuse_null)
+
     @model_validator(mode="after")
     def zero_only_when_setting(self) -> "AddToCartInput":
         if self.quantity == 0 and self.mode == "add":
@@ -91,6 +112,10 @@ class PreviewOrderInput(Input):
     exclude_allergens: list[str] | None = None
     acknowledged_total: int | None = Field(None, ge=0)
     cart_version: int | None = Field(None, ge=0)
+
+    _no_null = field_validator(
+        "max_total", "exclude_allergens", "acknowledged_total", "cart_version", mode="before"
+    )(refuse_null)
 
     @model_validator(mode="after")
     def acknowledgement_is_complete(self) -> "PreviewOrderInput":
@@ -115,21 +140,21 @@ class CancelOrderInput(Input):
 
 
 class Dish(Model):
-    id: str
-    restaurant_id: str
+    id: Id
+    restaurant_id: Id
     name: str
     veg_type: VegType
     jain_friendly: bool
-    spice_level: int
+    spice_level: int = Field(ge=0, le=5)
     allergens: list[Allergen]
-    price: int
-    prep_minutes: int
+    price: Count
+    prep_minutes: Count
     rating: float
-    eta_minutes: int
+    eta_minutes: Count
 
 
 class Restaurant(Model):
-    id: str
+    id: Id
     name: str
     city: str
     cuisine: str
@@ -138,87 +163,77 @@ class Restaurant(Model):
     open_hours: str
     is_open: bool
     open_now: bool
-    eta_minutes: int
+    eta_minutes: Count
 
 
 class SearchResult(Restaurant):
     dishes: list[Dish] = Field(max_length=5)
-    matching_dish_count: int
+    matching_dish_count: Count
 
 
 class SearchRestaurantsOutput(Model):
     restaurants: list[SearchResult]
-    hidden_unsafe_dishes: int
-    total: int
-    page: int
-    limit: int
+    hidden_unsafe_dishes: Count
+    total: Count
+    page: int = Field(ge=1)
+    limit: int = Field(ge=1)
     has_more: bool
 
 
 class MenuOutput(Model):
     restaurant: Restaurant
     dishes: list[Dish]
-    hidden_unsafe_dishes: int
+    hidden_unsafe_dishes: Count
 
 
 class RestaurantRef(Model):
-    id: str
+    id: Id
     name: str
 
 
 class Item(Model):
-    dish_id: str
+    dish_id: Id
     name: str
     veg_type: VegType
     allergens: list[Allergen]
-    unit_price: int
-    quantity: int
-    line_total: int
+    unit_price: Count
+    quantity: int = Field(gt=0)
+    line_total: Count
 
 
 class CartOutput(Model):
-    version: int
+    version: Count
     restaurant: RestaurantRef | None
     items: list[Item]
-    total: int
-    eta_minutes: int | None
-    max_total: int | None
+    total: Count
+    eta_minutes: Count | None
+    max_total: Count | None
     diet: Diet | None
     excluded_allergens: list[Allergen]
 
 
-class PreviewOutput(Model):
-    """status "ready" has a confirmation id. "consent_required" never has one."""
+class ReadyPreview(Model):
+    status: Literal["ready"]
+    confirmation_id: Id
+    expires_at: AwareDatetime
+    cart_version: Count
+    restaurant: RestaurantRef
+    items: list[Item]
+    total: Count
+    eta_minutes: Count
+    address: str | None
+    warnings: list[str]
 
-    status: Literal["ready", "consent_required"]
-    cart_version: int
-    total: int
-    threshold: int | None = None
-    confirmation_id: str | None = None
-    expires_at: AwareDatetime | None = None
-    restaurant: RestaurantRef | None = None
-    items: list[Item] | None = None
-    eta_minutes: int | None = None
-    address: str | None = None
-    warnings: list[str] | None = None
 
-    @model_validator(mode="after")
-    def fields_match_the_status(self) -> "PreviewOutput":
-        # address may be null in a ready preview, so it is not required.
-        required = (
-            self.confirmation_id,
-            self.expires_at,
-            self.restaurant,
-            self.items,
-            self.eta_minutes,
-            self.warnings,
-        )
-        if self.status == "ready":
-            if self.threshold is not None or any(value is None for value in required):
-                raise ValueError("a ready preview needs a confirmation and the order summary")
-        elif self.threshold is None or any(v is not None for v in (*required, self.address)):
-            raise ValueError("consent_required has only the total, cart version and threshold")
-        return self
+class ConsentPreview(Model):
+    status: Literal["consent_required"]
+    cart_version: Count
+    total: Count
+    threshold: Count
+
+
+class PreviewOutput(RootModel[ReadyPreview | ConsentPreview]):
+    """Only a "ready" preview has a confirmation id."""
 
 
 class TimelineEntry(Model):
@@ -229,11 +244,11 @@ class TimelineEntry(Model):
 class OrderOutput(Model):
     """Returned by place_order, track_order and cancel_order."""
 
-    id: str
+    id: Id
     status: OrderStatus
     restaurant: RestaurantRef
     items: list[Item]
-    total: int
-    eta_minutes: int
+    total: Count
+    eta_minutes: Count
     placed_at: AwareDatetime
     timeline: list[TimelineEntry]

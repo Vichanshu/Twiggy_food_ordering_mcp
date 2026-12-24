@@ -35,7 +35,11 @@ export const cartItemBody = z
   .strictObject({
     dish_id: id,
     // add: how many more to put in. set: the new total quantity, where 0 removes.
-    quantity: z.number().int().min(0),
+    quantity: z
+      .number()
+      .int()
+      .min(0)
+      .meta({ description: "At most MAX_ITEM_QUANTITY, 100 by default" }),
     mode: z.enum(["add", "set"]).default("add"),
     diet: z.string().optional(),
     exclude_allergens: z.array(z.string()).optional(),
@@ -49,6 +53,11 @@ export const cartItemBody = z
   .refine((body) => body.quantity <= maxItemQuantity(), {
     message: "quantity is above the limit for one dish",
     path: ["quantity"],
+  })
+  // The first refinement, as JSON Schema for OpenAPI.
+  .meta({
+    if: { not: { required: ["mode"], properties: { mode: { const: "set" } } } },
+    then: { properties: { quantity: { minimum: 1 } } },
   });
 
 export const previewBody = z
@@ -61,7 +70,13 @@ export const previewBody = z
   .refine(
     (body) => (body.acknowledged_total === undefined) === (body.cart_version === undefined),
     { message: "acknowledged_total and cart_version go together", path: ["cart_version"] },
-  );
+  )
+  .meta({
+    dependentRequired: {
+      acknowledged_total: ["cart_version"],
+      cart_version: ["acknowledged_total"],
+    },
+  });
 
 export const previewResponse = z.discriminatedUnion("status", [
   z.strictObject({

@@ -14,8 +14,12 @@ export const conversationListResponse = z.strictObject({
   conversations: z.array(conversation),
 });
 
+// Each approval question has its own question_id. It only says which question is
+// being answered: it is not the confirmation id, and replaces no other check.
 const consentGate = z.strictObject({
   type: z.literal("consent_required"),
+  question_id: id,
+  expires_at: timestamp,
   total: rupees,
   cart_version: z.number().int().nonnegative(),
 });
@@ -23,6 +27,7 @@ const consentGate = z.strictObject({
 // The browser never receives the confirmation id: its Confirm button sends an action.
 const confirmationGate = z.strictObject({
   type: z.literal("confirmation_required"),
+  question_id: id,
   summary: previewResponse.options[0].omit({ status: true, confirmation_id: true }),
 });
 
@@ -35,13 +40,10 @@ export const conversationDetailResponse = conversation.extend({
 
 export const chatBody = z.union([
   z.strictObject({ conversation_id: id, message: z.string().min(1).max(2000) }),
-  // cart_version and total are those of the question shown, so that a click on an
-  // old screen cannot approve a newer order.
   z.strictObject({
     conversation_id: id,
     action: z.enum(["consent", "confirm", "reject"]),
-    cart_version: z.number().int().nonnegative(),
-    total: rupees,
+    question_id: id,
   }),
 ]);
 

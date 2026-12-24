@@ -49,6 +49,33 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         }
       }
@@ -154,35 +181,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "email_taken"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -205,35 +208,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "validation_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -256,35 +235,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "rate_limited"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -394,35 +376,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -445,35 +403,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "validation_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -496,35 +430,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "rate_limited"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -581,35 +518,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "unauthorized"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -707,35 +647,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "unauthorized"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -792,35 +735,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -843,35 +762,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "rate_limited"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -989,35 +911,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "unauthorized"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -1176,35 +1101,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -1227,35 +1128,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "validation_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -1387,35 +1291,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "validation_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -1438,35 +1318,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "rate_limited"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -1592,7 +1475,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "boolean",
+              "description": "Default true"
             }
           },
           {
@@ -1849,35 +1733,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -1900,35 +1760,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "validation_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -2164,35 +2027,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -2215,35 +2054,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "not_found"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -2266,35 +2081,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "validation_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -2438,35 +2256,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -2489,35 +2283,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "not_found"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -2732,35 +2529,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "unauthorized"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -2802,7 +2602,8 @@
                   "quantity": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 9007199254740991,
+                    "description": "At most MAX_ITEM_QUANTITY, 100 by default"
                   },
                   "mode": {
                     "default": "add",
@@ -2831,7 +2632,26 @@
                   "dish_id",
                   "quantity"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "if": {
+                  "not": {
+                    "required": [
+                      "mode"
+                    ],
+                    "properties": {
+                      "mode": {
+                        "const": "set"
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "quantity": {
+                      "minimum": 1
+                    }
+                  }
+                }
               }
             }
           }
@@ -3024,35 +2844,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -3075,35 +2871,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "not_found"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -3126,35 +2898,16 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
                         "diet_conflict",
                         "allergen_conflict",
                         "restaurant_closed",
                         "different_city",
                         "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "budget_exceeded"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -3177,35 +2930,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "validation_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -3259,7 +3015,15 @@
                     "maximum": 9007199254740991
                   }
                 },
-                "additionalProperties": false
+                "additionalProperties": false,
+                "dependentRequired": {
+                  "acknowledged_total": [
+                    "cart_version"
+                  ],
+                  "cart_version": [
+                    "acknowledged_total"
+                  ]
+                }
               }
             }
           }
@@ -3457,35 +3221,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -3508,35 +3248,18 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
+                        "cart_empty",
+                        "cart_changed",
+                        "total_changed",
                         "diet_conflict",
                         "allergen_conflict",
                         "restaurant_closed",
                         "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "budget_exceeded"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -3559,35 +3282,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "validation_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -3807,35 +3533,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -3858,35 +3560,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "approval_required"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -3904,47 +3582,56 @@
               "application/json": {
                 "schema": {
                   "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
-                      ]
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "const": "confirmation_used"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "order_id": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "order_id"
+                      ],
+                      "additionalProperties": false
                     },
-                    "message": {
-                      "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "confirmation_invalid",
+                            "confirmation_expired",
+                            "cart_changed",
+                            "diet_conflict",
+                            "allergen_conflict",
+                            "restaurant_closed",
+                            "different_city",
+                            "budget_exceeded"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
                     }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3960,35 +3647,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "validation_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -4245,35 +3935,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -4296,35 +3962,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "validation_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -4535,35 +4204,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -4586,35 +4231,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "not_found"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -4822,35 +4470,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -4873,35 +4497,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "not_found"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -5112,35 +4739,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -5163,35 +4766,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "not_found"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -5214,35 +4793,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "cancel_not_allowed"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -5334,35 +4916,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -5385,35 +4943,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "forbidden"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -5436,35 +4970,12 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
                         "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "total_changed"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -5487,35 +4998,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "validation_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -5605,35 +5119,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -5656,35 +5146,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "forbidden"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -5702,47 +5168,50 @@
               "application/json": {
                 "schema": {
                   "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
-                      ]
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "const": "confirmation_used"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "order_id": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "order_id"
+                      ],
+                      "additionalProperties": false
                     },
-                    "message": {
-                      "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "confirmation_invalid",
+                            "confirmation_expired"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
                     }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5758,35 +5227,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "validation_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -5856,35 +5328,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "unauthorized"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -5964,35 +5439,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "unauthorized"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -6083,6 +5561,15 @@
                                   "type": "string",
                                   "const": "consent_required"
                                 },
+                                "question_id": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "expires_at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                },
                                 "total": {
                                   "type": "integer",
                                   "minimum": 0,
@@ -6096,6 +5583,8 @@
                               },
                               "required": [
                                 "type",
+                                "question_id",
+                                "expires_at",
                                 "total",
                                 "cart_version"
                               ],
@@ -6107,6 +5596,10 @@
                                 "type": {
                                   "type": "string",
                                   "const": "confirmation_required"
+                                },
+                                "question_id": {
+                                  "type": "string",
+                                  "minLength": 1
                                 },
                                 "summary": {
                                   "type": "object",
@@ -6239,6 +5732,7 @@
                               },
                               "required": [
                                 "type",
+                                "question_id",
                                 "summary"
                               ],
                               "additionalProperties": false
@@ -6274,35 +5768,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -6325,35 +5795,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "not_found"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -6418,22 +5891,15 @@
                           "reject"
                         ]
                       },
-                      "cart_version": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      "total": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
+                      "question_id": {
+                        "type": "string",
+                        "minLength": 1
                       }
                     },
                     "required": [
                       "conversation_id",
                       "action",
-                      "cart_version",
-                      "total"
+                      "question_id"
                     ],
                     "additionalProperties": false
                   }
@@ -6716,6 +6182,15 @@
                           "type": "string",
                           "const": "consent_required"
                         },
+                        "question_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
                         "total": {
                           "type": "integer",
                           "minimum": 0,
@@ -6729,6 +6204,8 @@
                       },
                       "required": [
                         "type",
+                        "question_id",
+                        "expires_at",
                         "total",
                         "cart_version"
                       ],
@@ -6740,6 +6217,10 @@
                         "type": {
                           "type": "string",
                           "const": "confirmation_required"
+                        },
+                        "question_id": {
+                          "type": "string",
+                          "minLength": 1
                         },
                         "summary": {
                           "type": "object",
@@ -6872,6 +6353,7 @@
                       },
                       "required": [
                         "type",
+                        "question_id",
                         "summary"
                       ],
                       "additionalProperties": false
@@ -7053,47 +6535,71 @@
                           "const": "error"
                         },
                         "error": {
-                          "type": "object",
-                          "properties": {
-                            "code": {
-                              "type": "string",
-                              "enum": [
-                                "validation_error",
-                                "unauthorized",
-                                "forbidden",
-                                "approval_required",
-                                "not_found",
-                                "email_taken",
-                                "diet_conflict",
-                                "allergen_conflict",
-                                "restaurant_closed",
-                                "different_city",
-                                "different_restaurant",
-                                "budget_exceeded",
-                                "cart_empty",
-                                "cart_changed",
-                                "total_changed",
-                                "confirmation_invalid",
-                                "confirmation_expired",
-                                "confirmation_used",
-                                "cancel_not_allowed",
-                                "rate_limited",
-                                "internal_error"
-                              ]
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "const": "confirmation_used"
+                                },
+                                "message": {
+                                  "type": "string"
+                                },
+                                "order_id": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "message",
+                                "order_id"
+                              ],
+                              "additionalProperties": false
                             },
-                            "message": {
-                              "type": "string"
-                            },
-                            "order_id": {
-                              "type": "string",
-                              "minLength": 1
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "enum": [
+                                    "validation_error",
+                                    "unauthorized",
+                                    "forbidden",
+                                    "approval_required",
+                                    "not_found",
+                                    "email_taken",
+                                    "diet_conflict",
+                                    "allergen_conflict",
+                                    "restaurant_closed",
+                                    "different_city",
+                                    "different_restaurant",
+                                    "budget_exceeded",
+                                    "cart_empty",
+                                    "cart_changed",
+                                    "total_changed",
+                                    "confirmation_invalid",
+                                    "confirmation_expired",
+                                    "cancel_not_allowed",
+                                    "question_invalid",
+                                    "question_expired",
+                                    "question_closed",
+                                    "rate_limited",
+                                    "internal_error"
+                                  ]
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "message"
+                              ],
+                              "additionalProperties": false
                             }
-                          },
-                          "required": [
-                            "code",
-                            "message"
-                          ],
-                          "additionalProperties": false
+                          ]
                         }
                       },
                       "required": [
@@ -7131,35 +6637,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "unauthorized"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -7182,35 +6664,42 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "not_found"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "question_invalid, question_expired, question_closed, cart_changed, total_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
                       "type": "string",
-                      "minLength": 1
+                      "enum": [
+                        "question_invalid",
+                        "question_expired",
+                        "question_closed",
+                        "cart_changed",
+                        "total_changed"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7233,35 +6722,11 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
-                        "internal_error"
+                        "validation_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [
@@ -7284,35 +6749,38 @@
                     "code": {
                       "type": "string",
                       "enum": [
-                        "validation_error",
-                        "unauthorized",
-                        "forbidden",
-                        "approval_required",
-                        "not_found",
-                        "email_taken",
-                        "diet_conflict",
-                        "allergen_conflict",
-                        "restaurant_closed",
-                        "different_city",
-                        "different_restaurant",
-                        "budget_exceeded",
-                        "cart_empty",
-                        "cart_changed",
-                        "total_changed",
-                        "confirmation_invalid",
-                        "confirmation_expired",
-                        "confirmation_used",
-                        "cancel_not_allowed",
-                        "rate_limited",
+                        "rate_limited"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
                         "internal_error"
                       ]
                     },
                     "message": {
                       "type": "string"
-                    },
-                    "order_id": {
-                      "type": "string",
-                      "minLength": 1
                     }
                   },
                   "required": [

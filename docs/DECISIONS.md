@@ -90,7 +90,7 @@ Choices made while writing them:
   returns every eligible dish.
 - Preview and placement accept a bearer token only, because a confirmation is
   bound to the `mcp` or `genie` channel.
-- A chat button press carries the cart version and total it was shown with.
+- A chat button press names its question (D14).
 - The evaluator endpoint answers 200; the brief names no status.
 - A dish that is unsafe for the user returns `not_found`.
 - `confirmation_used` errors also carry `order_id`.
@@ -98,3 +98,12 @@ Choices made while writing them:
 **Why:** Web, MCP and backend can be built in parallel, and a change on one side
 that breaks another fails a test. A dropped, misspelled allergen field would be
 a safety failure, so it is an error instead.
+
+## D14. Each approval question has a `question_id` (2026-12-25)
+**Decision:** Consent and confirmation questions carry a `question_id`, and a
+button press sends it instead of the cart version and total. The server keeps the
+question and its binding, and claims it atomically when answered. Approved by the
+owner. The rules are in `API.md`, "Approval questions".
+**Why:** A replaced preview can have the same cart and total, so those values
+could not tell an old Confirm button from a new one. All other checks stay, and
+the MCP `place_order` input is unchanged.

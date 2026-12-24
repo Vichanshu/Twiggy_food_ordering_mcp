@@ -121,6 +121,33 @@
           "user_id": "usr_02"
         },
         "valid": false
+      },
+      {
+        "why": "diet sent as null",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": 1,
+          "diet": null
+        },
+        "valid": false
+      },
+      {
+        "why": "exclude_allergens sent as null",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": 1,
+          "exclude_allergens": null
+        },
+        "valid": false
+      },
+      {
+        "why": "max_total sent as null",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": 1,
+          "max_total": null
+        },
+        "valid": false
       }
     ],
     "preview_order": [
@@ -178,6 +205,28 @@
         "why": "consent flag instead of a total",
         "input": {
           "consent": true
+        },
+        "valid": false
+      },
+      {
+        "why": "max_total sent as null",
+        "input": {
+          "max_total": null
+        },
+        "valid": false
+      },
+      {
+        "why": "exclude_allergens sent as null",
+        "input": {
+          "exclude_allergens": null
+        },
+        "valid": false
+      },
+      {
+        "why": "acknowledgement sent as nulls",
+        "input": {
+          "acknowledged_total": null,
+          "cart_version": null
         },
         "valid": false
       }
@@ -285,6 +334,68 @@
       "mock": "order",
       "change": {
         "placed_at": "2026-12-25T13:01:00"
+      }
+    },
+    {
+      "why": "negative cart total",
+      "mock": "cart",
+      "change": {
+        "total": -1
+      }
+    },
+    {
+      "why": "item with quantity 0",
+      "mock": "cart",
+      "change": {
+        "items": [
+          {
+            "dish_id": "D0001",
+            "name": "Mysore Masala Dosa",
+            "veg_type": "veg",
+            "allergens": [],
+            "unit_price": 343,
+            "quantity": 0,
+            "line_total": 343
+          }
+        ]
+      }
+    },
+    {
+      "why": "empty dish id",
+      "mock": "cart",
+      "change": {
+        "items": [
+          {
+            "dish_id": "",
+            "name": "Mysore Masala Dosa",
+            "veg_type": "veg",
+            "allergens": [],
+            "unit_price": 343,
+            "quantity": 1,
+            "line_total": 343
+          }
+        ]
+      }
+    },
+    {
+      "why": "empty order id",
+      "mock": "order",
+      "change": {
+        "id": ""
+      }
+    },
+    {
+      "why": "ready with a threshold",
+      "mock": "preview-ready",
+      "change": {
+        "threshold": null
+      }
+    },
+    {
+      "why": "consent with a null confirmation id",
+      "mock": "preview-consent",
+      "change": {
+        "confirmation_id": null
       }
     }
   ]

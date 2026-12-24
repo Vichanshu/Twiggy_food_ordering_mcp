@@ -61,7 +61,7 @@ and names the order that already exists.
 | 401 | `unauthorized` |
 | 403 | `forbidden`, `approval_required` |
 | 404 | `not_found` (also for another user's data, and for a dish unsafe for you) |
-| 409 | `email_taken`, `diet_conflict`, `allergen_conflict`, `restaurant_closed`, `different_city`, `different_restaurant`, `budget_exceeded`, `cart_empty`, `cart_changed`, `total_changed`, `confirmation_invalid`, `confirmation_expired`, `confirmation_used`, `cancel_not_allowed` |
+| 409 | `email_taken`, `diet_conflict`, `allergen_conflict`, `restaurant_closed`, `different_city`, `different_restaurant`, `budget_exceeded`, `cart_empty`, `cart_changed`, `total_changed`, `confirmation_invalid`, `confirmation_expired`, `confirmation_used`, `cancel_not_allowed`, `question_invalid`, `question_expired`, `question_closed` |
 | 422 | `validation_error` |
 | 429 | `rate_limited` |
 | 500 | `internal_error` (any endpoint) |
@@ -526,7 +526,7 @@ Add, change or remove an item. Returns the whole cart. A cart holds one restaura
 | `add` (default) | how many more to put in, at least 1 | `quantity: 3` gives 5 |
 | `set` | the new total; 0 removes the item | `quantity: 3` gives 3 |
 
-`add` is not safe to retry blindly, since it adds again; `set` is.
+Neither is safe to retry blindly. `add` would add again, and `set` could overwrite a newer change made by another client. After a lost response, read the cart first.
 
 The limit for one dish is `MAX_ITEM_QUANTITY`, 100 by default. It applies to the request and to the resulting quantity, and going over returns `validation_error`.
 
@@ -1000,6 +1000,7 @@ The conversation's fields, plus `messages` (each `role` is `user` or `assistant`
   ],
   "pending": {
     "type": "confirmation_required",
+    "question_id": "q_confirm_01",
     "summary": {
       "expires_at": "2026-12-25T13:05:00+05:30",
       "cart_version": 2,
@@ -1040,9 +1041,9 @@ The conversation's fields, plus `messages` (each `role` is `user` or `assistant`
 
 ### `POST /api/chat`
 
-Send either a message or a button press. A press includes the `cart_version` and `total` of the question on screen; if they no longer match the open question, nothing is approved and an `error` event with `cart_changed` is sent. The reply is a stream of server-sent events, and errors found before the stream starts use the normal error shape.
+Send either a message or a button press. A press sends the `question_id` of the question on screen (see Approval questions below). The reply is a stream of server-sent events, and errors found before the stream starts use the normal error shape.
 
-**Auth:** session. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `not_found`, `rate_limited`.
+**Auth:** session. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `not_found`, `question_invalid`, `question_expired`, `question_closed`, `cart_changed`, `total_changed`, `rate_limited`.
 
 **Input**
 
@@ -1051,8 +1052,7 @@ Send either a message or a button press. A press includes the `cart_version` and
 | `conversation_id` | string | yes |  |
 | `message` | string | one of | 1 to 2000 characters |
 | `action` | string | one of | `consent`, `confirm` or `reject` |
-| `cart_version` | integer | with `action` | From the question shown |
-| `total` | integer | with `action` | From the question shown |
+| `question_id` | string | with `action` | From the question shown |
 
 Example request body:
 
@@ -1071,8 +1071,8 @@ Example request body:
 | `tool_call` | `id`: string, `name`: string, `arguments`: object | A tool starts |
 | `tool_result` | `id`: string (same as the call), `name`: string, `ok`: boolean, `summary`: string | It ends |
 | `cart` | `cart`: as `GET /api/cart` | The cart changed |
-| `consent_required` | `total`: integer, `cart_version`: integer | Above ₹2,000; show a Consent button |
-| `confirmation_required` | `summary`: a ready preview without `status` and `confirmation_id` | Show Confirm and Reject |
+| `consent_required` | `question_id`: string, `expires_at`: time, `total`: integer, `cart_version`: integer | Above ₹2,000; show a Consent button |
+| `confirmation_required` | `question_id`: string, `summary`: a ready preview without `status` and `confirmation_id` (it has `expires_at`) | Show Confirm and Reject |
 | `order_placed` | `order`: as `POST /api/orders` | The order was created |
 | `error` | `error`: `code`, `message` | Something failed |
 | `done` | none | Always last, also after `error` |
@@ -1144,11 +1144,14 @@ Each event is one `data:` line. The example lists one of every kind, not one rea
   },
   {
     "type": "consent_required",
+    "question_id": "q_consent_01",
+    "expires_at": "2026-12-25T13:10:00+05:30",
     "total": 2058,
     "cart_version": 3
   },
   {
     "type": "confirmation_required",
+    "question_id": "q_confirm_01",
     "summary": {
       "expires_at": "2026-12-25T13:05:00+05:30",
       "cart_version": 2,
@@ -1241,11 +1244,48 @@ Each event is one `data:` line. The example lists one of every kind, not one rea
 ]
 ```
 
+## Approval questions
+
+Each time Genie asks for consent or confirmation it makes a new question with its
+own `question_id`. The id only says which question a button press answers. It is
+not the confirmation id, and it replaces none of the cart version, total,
+confirmation, expiry, diet or allergen checks. External MCP clients do not use
+it: `place_order` still takes only `confirmation_id`.
+
+**Required of the implementation (issues 9, 13 and 14).** The contracts do not
+enforce these.
+
+1. Generate a random, unused `question_id` for every question, including a
+   repeated one.
+2. Keep the question on the server, bound to the user, the conversation, its type
+   (consent or confirmation), the cart version, profile version, total, expiry
+   and, for confirmation, the confirmation id of the preview.
+3. A conversation has at most one open question. A new question, a cart or
+   profile change, or an unrelated message closes the previous one.
+4. A consent question expires after 10 minutes. A confirmation question expires
+   with its preview.
+5. Answering is one conditional database update from open to answered. Only the
+   request that makes that change continues, so two clicks cannot both act.
+6. An exact typed "yes" answers the open question through the same steps.
+7. Then run every existing check again. A confirmation can be used once, and one
+   confirmation creates at most one order.
+
+| The press is refused when | Code |
+|---|---|
+| The id is unknown, belongs to another user or conversation, or the action does not fit its type (`consent` for consent, `confirm` for confirmation; `reject` for either) | `question_invalid` |
+| The question has expired | `question_expired` |
+| It was already answered, or closed by a newer question or a change | `question_closed` |
+| The cart or total no longer matches | `cart_changed`, `total_changed` |
+
+Another user's conversation is `not_found`. A refused press approves nothing and
+places no order.
+
 ## MCP tools
 
 Clients connect to `/mcp` with `Authorization: Bearer <token>`. Each tool calls
 one REST endpoint with the user's token, so inputs, outputs, limits and errors
-are those of that endpoint. Tool errors are `{code, message}`. Unknown
+are those of that endpoint. Tool errors are `{code, message}`, plus `order_id`
+with `confirmation_used`, so a client that lost the first reply can track the order. Unknown
 arguments are refused.
 `place_order` and `cancel_order` are marked destructive.
 

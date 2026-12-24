@@ -41,18 +41,28 @@ export const ERROR_STATUS = {
   confirmation_expired: 409,
   confirmation_used: 409,
   cancel_not_allowed: 409,
+  question_invalid: 409,
+  question_expired: 409,
+  question_closed: 409,
   rate_limited: 429,
   internal_error: 500,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;
 
-export const errorResponse = z.strictObject({
-  code: z.enum(Object.keys(ERROR_STATUS) as [ErrorCode, ...ErrorCode[]]),
-  message: z.string(),
-  // Only with confirmation_used: the order that the confirmation already created.
-  order_id: id.optional(),
-});
+// The error shape, limited to the given codes. Only confirmation_used has an
+// order_id: the order that the confirmation already created.
+export function errorSchema(codes: ErrorCode[]) {
+  const message = z.string();
+  const others = codes.filter((code) => code !== "confirmation_used");
+  const plain = z.strictObject({ code: z.enum(others), message });
+  if (others.length === codes.length) return plain;
+
+  const used = z.strictObject({ code: z.literal("confirmation_used"), message, order_id: id });
+  return z.union([used, plain]);
+}
+
+export const errorResponse = errorSchema(Object.keys(ERROR_STATUS) as ErrorCode[]);
 
 export const pageQuery = {
   page: z.coerce.number().int().min(1).default(1),

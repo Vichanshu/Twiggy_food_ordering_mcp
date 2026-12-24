@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { evalTokenBody, profilePatchBody } from "./auth";
 import { dish, restaurant, searchQuery } from "./catalog";
 import { chatBody, chatEvent } from "./chat";
@@ -26,6 +26,10 @@ const cases: {
   invalid_responses: BrokenResponse[];
 } = readJson("contracts/cases.json");
 
+// Tests expect the default quantity limit, whatever this machine has configured.
+beforeEach(() => {
+  vi.stubEnv("MAX_ITEM_QUANTITY", "");
+});
 afterEach(() => vi.unstubAllEnvs());
 
 describe("example responses", () => {
@@ -122,10 +126,30 @@ describe("safety of the order flow", () => {
     expect(JSON.stringify(mock("conversation-detail"))).not.toContain("confirmation_id");
   });
 
-  test("a button press must name the cart it answers", () => {
-    const press = { conversation_id: "conv_01", action: "confirm" };
+  test.each(["consent", "confirm", "reject"])("%s must name the question it answers", (action) => {
+    const press = { conversation_id: "conv_01", action };
+    expect(chatBody.safeParse({ ...press, question_id: "q_01" }).success).toBe(true);
     expect(chatBody.safeParse(press).success).toBe(false);
-    expect(chatBody.safeParse({ ...press, cart_version: 2, total: 915 }).success).toBe(true);
+    expect(chatBody.safeParse({ ...press, question_id: "" }).success).toBe(false);
+    // A click carries no cart state: the server keeps that with the question.
+    const extra = { ...press, question_id: "q_01", total: 915 };
+    expect(chatBody.safeParse(extra).success).toBe(false);
+  });
+
+  test("every approval question has its own id and an expiry", () => {
+    const events: { type: string; question_id?: string }[] = mock("chat-events");
+    const questions = events.filter((event) => event.type.endsWith("_required"));
+    expect(new Set(questions.map((question) => question.question_id)).size).toBe(2);
+
+    for (const question of questions) {
+      expect(chatEvent.safeParse(question).success).toBe(true);
+      expect(chatEvent.safeParse({ ...question, question_id: undefined }).success).toBe(false);
+    }
+  });
+
+  test("placing an order still takes only the confirmation id", () => {
+    const body = { confirmation_id: "conf_01", question_id: "q_01" };
+    expect(placeOrderBody.safeParse(body).success).toBe(false);
   });
 
   test("no request lets the caller choose the user", () => {
@@ -134,6 +158,13 @@ describe("safety of the order flow", () => {
 });
 
 describe("request rules", () => {
+  test("only confirmation_used carries an order_id, and always does", () => {
+    const error = (code: string, order_id?: string) =>
+      errorResponse.safeParse({ code, message: "m", ...(order_id && { order_id }) }).success;
+    expect([error("confirmation_used", "ord_01"), error("unauthorized")]).toEqual([true, true]);
+    expect([error("confirmation_used"), error("unauthorized", "ord_01")]).toEqual([false, false]);
+  });
+
   test.each(["veg", "jain", "eggetarian", "nonveg"])(
     "the evaluator body from the brief is accepted flat or wrapped (%s)",
     (diet) => {
@@ -190,7 +221,7 @@ test("contracts/openapi.json is up to date (npm run openapi)", async () => {
 test("docs/API.md shows every endpoint and example response", () => {
   const docs = readText("docs/API.md");
   for (const { method, path } of endpoints) {
-    expect(docs).toContain(`\`${method.toUpperCase()} ${path}\``);
+    expect(docs).toContain(`### \`${method.toUpperCase()} ${path}\``);
   }
 
   const shown = [...docs.matchAll(/```json\n([\s\S]*?)```/g)].map(([, block]) =>

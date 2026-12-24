@@ -311,6 +311,11 @@ export const endpoints: Endpoint[] = [
     response: chat.chatEvent,
     format: "sse",
     mock: "chat-events",
-    errors: [INPUT, AUTH, "not_found", "rate_limited"],
+    errors: [INPUT, AUTH, "not_found",
+      "question_invalid",
+      "question_expired",
+      "question_closed",
+      "cart_changed",
+      "total_changed", "rate_limited"],
   },
 ];

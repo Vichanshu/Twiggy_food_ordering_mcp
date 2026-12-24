@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ERROR_STATUS, errorResponse } from "./common";
+import { ERROR_STATUS, type ErrorCode, errorSchema } from "./common";
 import { type Endpoint, endpoints } from "./endpoints";
 
 const SECURITY: Record<Endpoint["auth"], object[]> = {
@@ -38,10 +38,15 @@ function operation(endpoint: Endpoint) {
   const responses: Record<string, object> = {
     [endpoint.status]: { description: "Success", ...json(z.toJSONSchema(endpoint.response), type) },
   };
-  for (const code of endpoint.errors) {
+  // Any endpoint can fail unexpectedly.
+  const errors: ErrorCode[] = [...endpoint.errors, "internal_error"];
+  for (const code of errors) {
     const status = ERROR_STATUS[code];
-    const codes = endpoint.errors.filter((other) => ERROR_STATUS[other] === status);
-    responses[status] = { description: codes.join(", "), ...json(z.toJSONSchema(errorResponse)) };
+    const codes = errors.filter((other) => ERROR_STATUS[other] === status);
+    responses[status] = {
+      description: codes.join(", "),
+      ...json(z.toJSONSchema(errorSchema(codes))),
+    };
   }
 
   return {

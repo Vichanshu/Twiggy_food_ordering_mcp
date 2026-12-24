@@ -60,11 +60,14 @@
   },
   {
     "type": "consent_required",
+    "question_id": "q_consent_01",
+    "expires_at": "2026-12-25T13:10:00+05:30",
     "total": 2058,
     "cart_version": 3
   },
   {
     "type": "confirmation_required",
+    "question_id": "q_confirm_01",
     "summary": {
       "expires_at": "2026-12-25T13:05:00+05:30",
       "cart_version": 2,

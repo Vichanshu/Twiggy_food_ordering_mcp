@@ -46,7 +46,9 @@ export const searchQuery = z.strictObject({
   min_rating: z.coerce.number().min(0).max(5).optional(),
   max_eta_minutes: z.coerce.number().int().positive().optional(),
   min_spice_level: z.coerce.number().int().min(0).max(5).optional(),
-  open_only: z.stringbool().default(true),
+  // meta: OpenAPI would otherwise call this a string. Zod leaves out the default
+  // of a converted value, so it is stated in the description.
+  open_only: z.stringbool().default(true).meta({ type: "boolean", description: "Default true" }),
   ...pageQuery,
   sort_by: z.enum(["eta", "rating", "price", "name"]).default("eta"),
   sort_order: z.enum(["asc", "desc"]).default("asc"),
