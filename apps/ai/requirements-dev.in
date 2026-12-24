@@ -3,3 +3,5 @@ pip-tools
 pytest
 ruff
 mypy
+# Used by the tests to check the OpenAPI schemas.
+jsonschema

@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "restaurant": {
+    "id": "R001",
+    "name": "Chaat Hub 1"
+  },
+  "items": [
+    {
+      "dish_id": "D0001",
+      "name": "Mysore Masala Dosa",
+      "veg_type": "veg",
+      "allergens": [],
+      "unit_price": 343,
+      "quantity": 1,
+      "line_total": 343
+    },
+    {
+      "dish_id": "D0005",
+      "name": "Idli Sambar",
+      "veg_type": "veg",
+      "allergens": [],
+      "unit_price": 286,
+      "quantity": 2,
+      "line_total": 572
+    }
+  ],
+  "total": 915,
+  "eta_minutes": 57,
+  "max_total": 1000,
+  "diet": null,
+  "excluded_allergens": [
+    "peanut"
+  ]
+}

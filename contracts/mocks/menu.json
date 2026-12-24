@@ -1,0 +1,33 @@
+{
+  "restaurant": {
+    "id": "R001",
+    "name": "Chaat Hub 1",
+    "city": "Bengaluru",
+    "cuisine": "South Indian",
+    "rating": 4.7,
+    "price_band": 2,
+    "open_hours": "10:00-23:00",
+    "is_open": true,
+    "open_now": true,
+    "eta_minutes": 45
+  },
+  "dishes": [
+    {
+      "id": "D0009",
+      "restaurant_id": "R001",
+      "name": "Rava Upma (Regular)",
+      "veg_type": "veg",
+      "jain_friendly": true,
+      "spice_level": 2,
+      "allergens": [
+        "gluten",
+        "tree_nut"
+      ],
+      "price": 228,
+      "prep_minutes": 18,
+      "rating": 3.3,
+      "eta_minutes": 45
+    }
+  ],
+  "hidden_unsafe_dishes": 7
+}

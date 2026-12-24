@@ -1,0 +1,160 @@
+[
+  {
+    "type": "tool_call",
+    "id": "call_1",
+    "name": "search_restaurants",
+    "arguments": {
+      "query": "dosa",
+      "exclude_allergens": [
+        "peanut"
+      ]
+    }
+  },
+  {
+    "type": "tool_result",
+    "id": "call_1",
+    "name": "search_restaurants",
+    "ok": true,
+    "summary": "1 restaurant found"
+  },
+  {
+    "type": "cart",
+    "cart": {
+      "version": 2,
+      "restaurant": {
+        "id": "R001",
+        "name": "Chaat Hub 1"
+      },
+      "items": [
+        {
+          "dish_id": "D0001",
+          "name": "Mysore Masala Dosa",
+          "veg_type": "veg",
+          "allergens": [],
+          "unit_price": 343,
+          "quantity": 1,
+          "line_total": 343
+        },
+        {
+          "dish_id": "D0005",
+          "name": "Idli Sambar",
+          "veg_type": "veg",
+          "allergens": [],
+          "unit_price": 286,
+          "quantity": 2,
+          "line_total": 572
+        }
+      ],
+      "total": 915,
+      "eta_minutes": 57,
+      "max_total": 1000,
+      "diet": null,
+      "excluded_allergens": [
+        "peanut"
+      ]
+    }
+  },
+  {
+    "type": "token",
+    "text": "Here is your order. Shall I place it?"
+  },
+  {
+    "type": "consent_required",
+    "question_id": "q_consent_01",
+    "expires_at": "2026-12-25T13:10:00+05:30",
+    "total": 2058,
+    "cart_version": 3
+  },
+  {
+    "type": "confirmation_required",
+    "question_id": "q_confirm_01",
+    "summary": {
+      "expires_at": "2026-12-25T13:05:00+05:30",
+      "cart_version": 2,
+      "restaurant": {
+        "id": "R001",
+        "name": "Chaat Hub 1"
+      },
+      "items": [
+        {
+          "dish_id": "D0001",
+          "name": "Mysore Masala Dosa",
+          "veg_type": "veg",
+          "allergens": [],
+          "unit_price": 343,
+          "quantity": 1,
+          "line_total": 343
+        },
+        {
+          "dish_id": "D0005",
+          "name": "Idli Sambar",
+          "veg_type": "veg",
+          "allergens": [],
+          "unit_price": 286,
+          "quantity": 2,
+          "line_total": 572
+        }
+      ],
+      "total": 915,
+      "eta_minutes": 57,
+      "address": "12 MG Road, Bengaluru",
+      "warnings": [
+        "The total is above your usual budget of 500."
+      ]
+    }
+  },
+  {
+    "type": "order_placed",
+    "order": {
+      "id": "ord_01",
+      "status": "ACCEPTED",
+      "restaurant": {
+        "id": "R001",
+        "name": "Chaat Hub 1"
+      },
+      "items": [
+        {
+          "dish_id": "D0001",
+          "name": "Mysore Masala Dosa",
+          "veg_type": "veg",
+          "allergens": [],
+          "unit_price": 343,
+          "quantity": 1,
+          "line_total": 343
+        },
+        {
+          "dish_id": "D0005",
+          "name": "Idli Sambar",
+          "veg_type": "veg",
+          "allergens": [],
+          "unit_price": 286,
+          "quantity": 2,
+          "line_total": 572
+        }
+      ],
+      "total": 915,
+      "eta_minutes": 57,
+      "placed_at": "2026-12-25T13:01:00+05:30",
+      "timeline": [
+        {
+          "status": "PLACED",
+          "at": "2026-12-25T13:01:00+05:30"
+        },
+        {
+          "status": "ACCEPTED",
+          "at": "2026-12-25T13:01:30+05:30"
+        }
+      ]
+    }
+  },
+  {
+    "type": "error",
+    "error": {
+      "code": "cart_changed",
+      "message": "The cart changed. Please review it again."
+    }
+  },
+  {
+    "type": "done"
+  }
+]

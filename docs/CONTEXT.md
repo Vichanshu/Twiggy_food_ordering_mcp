@@ -56,8 +56,9 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
 ## Current state (2026-12-24)
 
 - Issue 1 is merged into `main` (pull request 27) and closed.
-- Issue 2 is complete on `feat/2-mcp-compatibility`, including a VS Code client
-  test, and is in its pull request.
+- Issue 2 is merged into `main` (pull request 28).
+- Issue 23 (contracts) is in pull request 29, with review fixes pushed. The
+  owner has not approved merging it yet.
 - Coding principles are in `AGENTS.md`; follow them for all code.
 - Local `.env` files hold the connection strings and are not tracked.
 

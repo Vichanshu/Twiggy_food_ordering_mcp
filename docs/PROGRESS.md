@@ -47,3 +47,28 @@ Limitation: the server does not speak protocol 2026-07-28. A client that offers
 only that version, with no fallback, cannot connect.
 
 Not tested: the rewrite on Vercel (issue 12).
+
+## Issue 23: API and MCP contracts (2026-12-25)
+
+- zod schemas for every REST endpoint and chat event, exported to
+  `contracts/openapi.json` (`npm run openapi`).
+- Pydantic input and output models for the eight MCP tools.
+- Example responses in `contracts/mocks`, validated by tests in both apps.
+- Readable reference in `docs/API.md`.
+- Shared valid and invalid cases in `contracts/cases.json`.
+
+Fixed after the pull request review: Python outputs have the REST bounds, the
+two preview results are separate models, and the OpenAPI file states the request
+rules, the matching error codes and HTTP 500.
+
+Approval questions now have a `question_id` (D14), and `jsonschema` is a declared
+development dependency.
+
+For issues 3, 9, 13 and 14: approval questions need a server-side record that can
+be claimed atomically, and the rules in `API.md` ("Approval questions") are not
+enforced by the contracts.
+
+Found in review, for issue 11: FastMCP (SDK 1.30.0) silently ignores unknown
+tool arguments, so each tool must validate them with its model.
+
+No endpoint or tool is implemented yet.

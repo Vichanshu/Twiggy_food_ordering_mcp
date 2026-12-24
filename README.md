@@ -44,6 +44,11 @@ uvicorn app.main:app --reload --port 8000   # http://localhost:8000/health
 The web health endpoint only reports that the app is running. The Python one
 also reports `"database": "ok"` once its connection string works.
 
+## API reference
+
+[`docs/API.md`](docs/API.md) shows the input and output of every endpoint and
+MCP tool. Most of them are not implemented yet.
+
 ## Try the MCP endpoint
 
 Set `MCP_SPIKE_TOKEN` in `apps/ai/.env` (`openssl rand -hex 32`), run both apps,

@@ -1,0 +1,45 @@
+{
+  "id": "ord_01",
+  "status": "CANCELLED",
+  "restaurant": {
+    "id": "R001",
+    "name": "Chaat Hub 1"
+  },
+  "items": [
+    {
+      "dish_id": "D0001",
+      "name": "Mysore Masala Dosa",
+      "veg_type": "veg",
+      "allergens": [],
+      "unit_price": 343,
+      "quantity": 1,
+      "line_total": 343
+    },
+    {
+      "dish_id": "D0005",
+      "name": "Idli Sambar",
+      "veg_type": "veg",
+      "allergens": [],
+      "unit_price": 286,
+      "quantity": 2,
+      "line_total": 572
+    }
+  ],
+  "total": 915,
+  "eta_minutes": 57,
+  "placed_at": "2026-12-25T13:01:00+05:30",
+  "timeline": [
+    {
+      "status": "PLACED",
+      "at": "2026-12-25T13:01:00+05:30"
+    },
+    {
+      "status": "ACCEPTED",
+      "at": "2026-12-25T13:01:30+05:30"
+    },
+    {
+      "status": "CANCELLED",
+      "at": "2026-12-25T13:02:00+05:30"
+    }
+  ]
+}

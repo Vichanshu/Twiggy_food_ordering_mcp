@@ -74,3 +74,36 @@ certifi's root certificates.
 at `/mcp` through a Next.js rewrite. `GET` returns 405.
 **Why:** Every client tested locally connected, including the newest one. A
 stateless server has nothing to send on a `GET` stream.
+
+## D13. Contracts first, shared by both languages (2026-12-25)
+**Decision:** REST shapes are zod schemas and tool shapes are Pydantic models.
+Both are tested against the same files in `contracts/mocks`, and tool inputs are
+compared with the generated OpenAPI file. Unknown fields are refused.
+
+Choices made while writing them:
+- `POST /api/auth/tokens` is added (approved by the owner). Session cookie
+  only; 32 random bytes; only the SHA-256 hash is stored.
+- Setting a cart quantity to 0 removes the item; there is no delete endpoint.
+- At most `MAX_ITEM_QUANTITY` (default 100) of one dish, to allow group
+  orders. The web app enforces it, so it is configured in one place.
+- Search filters and sorts before keeping 5 dishes per restaurant; the menu
+  returns every eligible dish.
+- Preview and placement accept a bearer token only, because a confirmation is
+  bound to the `mcp` or `genie` channel.
+- A chat button press names its question (D14).
+- The evaluator endpoint answers 200; the brief names no status.
+- A dish that is unsafe for the user returns `not_found`.
+- `confirmation_used` errors also carry `order_id`.
+
+**Why:** Web, MCP and backend can be built in parallel, and a change on one side
+that breaks another fails a test. A dropped, misspelled allergen field would be
+a safety failure, so it is an error instead.
+
+## D14. Each approval question has a `question_id` (2026-12-25)
+**Decision:** Consent and confirmation questions carry a `question_id`, and a
+button press sends it instead of the cart version and total. The server keeps the
+question and its binding, and claims it atomically when answered. Approved by the
+owner. The rules are in `API.md`, "Approval questions".
+**Why:** A replaced preview can have the same cart and total, so those values
+could not tell an old Confirm button from a new one. All other checks stay, and
+the MCP `place_order` input is unchanged.
