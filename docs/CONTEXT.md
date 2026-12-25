@@ -55,18 +55,19 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
 
 ## Current state (2026-12-25)
 
-- Issues 1, 2, 23, 3 and 4 are merged (pull requests 27 to 31).
+- Issues 1, 2, 23, 3, 4 and 5 are merged (pull requests 27 to 32).
 - The migration and seed are on the Neon development branch in `apps/web/.env`,
   so change the schema with a new migration only.
-- Issue 5 (authentication and profiles) is built on `feat/5-auth`, in
-  review. Route handlers use `apps/web/lib/api.ts` and
-  `lib/auth/request.ts`. Genie tokens can be made and checked, but issuing them
-  to a conversation is left to the agent issues (13, 14).
+- Route handlers use `apps/web/lib/api.ts` and `lib/auth/request.ts`. Genie
+  tokens can be made and checked, but issuing them to a conversation is left to
+  the agent issues (13, 14).
+- Issue 6 (`POST /api/eval/token`) is built on `feat/6-eval-token`, in review.
+  It stays open until its token works on `/mcp` (issue 11).
 - Decisions D15 to D18 override older issue texts.
 
 ## Next
 
-Issue 6 (the evaluator token endpoint).
+Issue 7 (restaurant search and menu APIs).
 
 ## Open questions
 

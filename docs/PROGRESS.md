@@ -117,3 +117,15 @@ Limitations:
 - That per-account limit lets someone block a known email's login for 15 minutes.
 - Genie tokens can be made and checked, but nothing issues them until the agent
   is built.
+
+## Issue 6: evaluator token endpoint (2026-12-25)
+
+`POST /api/eval/token` creates a user with no login, its profile and a
+non-expiring `mcp` token, and returns only the token. No contract, schema or
+dependency changes; an unreadable body now gets a clearer message.
+
+Not done until issue 11: `/mcp` does not accept the token yet.
+
+The endpoint is public, so every call adds rows. It is limited to 300 calls per
+address in 10 minutes, counted per server instance, which slows a flood but does
+not stop one. Nothing deletes old test users.

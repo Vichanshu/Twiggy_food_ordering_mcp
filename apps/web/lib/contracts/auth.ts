@@ -64,5 +64,7 @@ const evalProfile = z.strictObject({
 
 // Both shapes are accepted and give the same flat profile.
 export const evalTokenBody = z
-  .union([evalProfile, z.strictObject({ profile: evalProfile })])
+  .union([evalProfile, z.strictObject({ profile: evalProfile })], {
+    error: "Send diet and city, with optional allergens and budget",
+  })
   .transform((body) => ("profile" in body ? body.profile : body));

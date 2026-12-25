@@ -5,7 +5,7 @@ The problem statement is the primary source of truth. Update this as issues land
 
 | Requirement | Issues | Test |
 |---|---|---|
-| `POST /api/eval/token` creates a fresh user; returns `{"token"}` usable on `/mcp` | 6, 11 | Contract tests exist; public-interface suite planned (24) |
+| `POST /api/eval/token` creates a fresh user; returns `{"token"}` usable on `/mcp` | 6, 11 | `app/api/eval/token/route.test.ts`; `/mcp` and public-interface suite planned (11, 24) |
 | Eight tools on `/mcp`, Streamable HTTP, per-user bearer token | 2, 11 | Connection tests (2); tool names tested (23) |
 | Keep dataset ids | 3 | `prisma/database.test.ts` seed verification |
 | M1 sign up, log in, profile, per-user tokens | 3, 5 | `app/api/auth/auth.test.ts` |
