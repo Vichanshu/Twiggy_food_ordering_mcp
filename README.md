@@ -74,6 +74,17 @@ In VS Code, put this in `.vscode/mcp.json`; it asks for the token:
 }
 ```
 
+## Database
+
+With `DIRECT_URL` pointing to a **development** database:
+
+```bash
+cd apps/web && npm run db:deploy && npm run db:seed
+```
+
+The database tests run when `TEST_DATABASE_URL` points to a Postgres server on
+your machine. They create a database of their own and drop it afterwards.
+
 ## Checks
 
 ```bash

@@ -107,12 +107,22 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
+                  },
+                  "city": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "diet": {
+                    "type": "string",
+                    "minLength": 1
                   }
                 },
                 "required": [
                   "email",
                   "password",
-                  "name"
+                  "name",
+                  "city",
+                  "diet"
                 ],
                 "additionalProperties": false
               }
@@ -2600,10 +2610,10 @@
                     "minLength": 1
                   },
                   "quantity": {
+                    "description": "Default 1 when adding. At most MAX_ITEM_QUANTITY, 100 by default",
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 9007199254740991,
-                    "description": "At most MAX_ITEM_QUANTITY, 100 by default"
+                    "maximum": 9007199254740991
                   },
                   "mode": {
                     "default": "add",
@@ -2629,23 +2639,25 @@
                   }
                 },
                 "required": [
-                  "dish_id",
-                  "quantity"
+                  "dish_id"
                 ],
                 "additionalProperties": false,
                 "if": {
-                  "not": {
-                    "required": [
-                      "mode"
-                    ],
-                    "properties": {
-                      "mode": {
-                        "const": "set"
-                      }
+                  "required": [
+                    "mode"
+                  ],
+                  "properties": {
+                    "mode": {
+                      "const": "set"
                     }
                   }
                 },
                 "then": {
+                  "required": [
+                    "quantity"
+                  ]
+                },
+                "else": {
                   "properties": {
                     "quantity": {
                       "minimum": 1

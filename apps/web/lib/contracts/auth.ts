@@ -5,6 +5,9 @@ export const signupBody = z.strictObject({
   email: z.email(),
   password: z.string().min(8).max(128),
   name: z.string().min(1).max(80),
+  // Every profile needs these two. Aliases are normalised by the server.
+  city: z.string().min(1),
+  diet: z.string().min(1),
 });
 
 export const loginBody = z.strictObject({

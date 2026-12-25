@@ -34,7 +34,7 @@ LangGraph saver and store ─► Neon, `langgraph` schema
 |---|---|---|
 | `search_restaurants` | `city?, cuisine?, query?, diet?, exclude_allergens?, max_price?, max_total?, min_rating?, max_eta_minutes?, min_spice_level?, open_only?, page?, limit?, sort_by?, sort_order?` | restaurants with ETA and matching dishes, `total`, `has_more` |
 | `get_menu` | `restaurant_id, diet?, exclude_allergens?, max_price?` | safe dishes, hidden count |
-| `add_to_cart` | `dish_id, quantity, mode?(add/set), diet?, exclude_allergens?, max_total?` | cart and version |
+| `add_to_cart` | `dish_id, quantity?, mode?(add/set), diet?, exclude_allergens?, max_total?` | cart and version. `quantity` may be left out only with `add` (adds 1); `set` needs it |
 | `view_cart` | none | cart |
 | `preview_order` | `max_total?, exclude_allergens?, acknowledged_total?, cart_version?` | `ready` with confirmation id, or `consent_required` |
 | `place_order` | `confirmation_id` | order id, status, total, ETA |
@@ -87,7 +87,4 @@ cases separately.
 
 ## Open questions
 
-- Deployed value of the opening-hours setting: hidden tests may run at night,
-  when most restaurants are outside their hours.
-- Whether the profile budget should be a soft default, as planned.
 - How organisers score the intents that conflict with the data.

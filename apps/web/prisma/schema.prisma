@@ -1,12 +1,363 @@
 // Application tables only. Prisma owns the `public` schema.
 // The `langgraph` schema belongs to LangGraph; never add it here.
-// Models are added in issue 3.
+// Columns are snake_case, like the dataset and the API contracts.
+// CHECK constraints and the partial index are written by hand in the migration.
 
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider            = "prisma-client"
+  output              = "../generated/prisma"
+  // Lets plain Node run prisma/seed.ts without a build step.
+  importFileExtension = "ts"
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Diet {
+  veg
+  jain
+  eggetarian
+  nonveg
+
+  @@map("diet")
+}
+
+enum VegType {
+  veg
+  egg
+  nonveg
+
+  @@map("veg_type")
+}
+
+enum Allergen {
+  dairy
+  gluten
+  soy
+  peanut
+  tree_nut
+  egg
+  shellfish
+
+  @@map("allergen")
+}
+
+enum TokenChannel {
+  session
+  mcp
+  genie
+
+  @@map("token_channel")
+}
+
+enum OrderChannel {
+  mcp
+  genie
+
+  @@map("order_channel")
+}
+
+enum QuestionType {
+  consent
+  confirmation
+
+  @@map("question_type")
+}
+
+enum QuestionStatus {
+  open
+  accepted
+  rejected
+  closed
+
+  @@map("question_status")
+}
+
+enum LocationSource {
+  saved
+  city_centre
+
+  @@map("location_source")
+}
+
+// Users
+
+model User {
+  id            String   @id @default(cuid())
+  // Both are null for users made by the evaluator token endpoint.
+  email         String?  @unique
+  password_hash String?
+  name          String?
+  created_at    DateTime @default(now()) @db.Timestamptz(3)
+
+  profile       Profile?
+  cart          Cart?
+  auth_tokens   AuthToken[]
+  conversations Conversation[]
+  confirmations OrderConfirmation[]
+  consents      HighValueConsent[]
+  orders        Order[]
+
+  @@map("users")
+}
+
+model Profile {
+  user_id   String     @id
+  address   String?
+  lat       Float?
+  lng       Float?
+  city      String
+  diet      Diet
+  allergens Allergen[]
+  // A preference. The explicit order limit is Cart.max_total.
+  budget    Int        @default(500)
+  version   Int        @default(1)
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@map("profiles")
+}
+
+model AuthToken {
+  id              String       @id @default(cuid())
+  user_id         String
+  token_hash      String       @unique
+  channel         TokenChannel
+  conversation_id String?
+  expires_at      DateTime?    @db.Timestamptz(3)
+  revoked_at      DateTime?    @db.Timestamptz(3)
+  created_at      DateTime     @default(now()) @db.Timestamptz(3)
+
+  user         User          @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  conversation Conversation? @relation(fields: [conversation_id, user_id], references: [id, user_id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([user_id])
+  @@map("auth_tokens")
+}
+
+// Catalogue, copied from the dataset
+
+model Restaurant {
+  id          String  @id
+  name        String
+  city        String
+  cuisine     String
+  description String
+  lat         Float
+  lng         Float
+  rating      Float
+  open_hours  String
+  is_open     Boolean
+  price_band  Int
+
+  dishes Dish[]
+  carts  Cart[]
+  orders Order[]
+
+  @@index([city, cuisine])
+  @@map("restaurants")
+}
+
+model Dish {
+  id            String     @id
+  restaurant_id String
+  name          String
+  veg_type      VegType
+  jain_friendly Boolean
+  spice_level   Int
+  allergens     Allergen[]
+  price         Int
+  prep_minutes  Int
+  rating        Float
+
+  restaurant  Restaurant  @relation(fields: [restaurant_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cart_items  CartItem[]
+  order_items OrderItem[]
+
+  // Lets cart and order items require a dish of their own restaurant.
+  @@unique([id, restaurant_id])
+  @@index([restaurant_id])
+  @@map("dishes")
+}
+
+// Cart: one per user, kept after ordering
+
+model Cart {
+  id                 String     @id @default(cuid())
+  user_id            String     @unique
+  restaurant_id      String?
+  // Only ever goes up, so an old confirmation cannot match a new cart.
+  version            Int        @default(0)
+  max_total          Int?
+  diet               Diet?
+  excluded_allergens Allergen[]
+
+  user       User        @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  restaurant Restaurant? @relation(fields: [restaurant_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  items      CartItem[]
+
+  @@unique([id, restaurant_id])
+  @@map("carts")
+}
+
+model CartItem {
+  cart_id       String
+  dish_id       String
+  restaurant_id String
+  quantity      Int
+
+  cart Cart @relation(fields: [cart_id, restaurant_id], references: [id, restaurant_id], onDelete: Cascade, onUpdate: Restrict)
+  dish Dish @relation(fields: [dish_id, restaurant_id], references: [id, restaurant_id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([cart_id, dish_id])
+  @@map("cart_items")
+}
+
+model Conversation {
+  id         String   @id @default(cuid())
+  user_id    String
+  title      String?
+  created_at DateTime @default(now()) @db.Timestamptz(3)
+
+  user          User                @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  auth_tokens   AuthToken[]
+  confirmations OrderConfirmation[]
+  consents      HighValueConsent[]
+  questions     ApprovalQuestion[]
+  approvals     GenieApproval[]
+
+  // Lets other tables require a conversation of their own user.
+  @@unique([id, user_id])
+  @@map("conversations")
+}
+
+// Ordering safety
+
+model OrderConfirmation {
+  id              String       @id @default(cuid())
+  user_id         String
+  channel         OrderChannel
+  conversation_id String?
+  cart_version    Int
+  profile_version Int
+  total           Int
+  snapshot        Json
+  expires_at      DateTime     @db.Timestamptz(3)
+  used_at         DateTime?    @db.Timestamptz(3)
+  created_at      DateTime     @default(now()) @db.Timestamptz(3)
+
+  user         User               @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  conversation Conversation?      @relation(fields: [conversation_id, user_id], references: [id, user_id], onDelete: Cascade, onUpdate: Restrict)
+  orders       Order[]
+  questions    ApprovalQuestion[]
+  approvals    GenieApproval[]
+
+  @@unique([id, user_id])
+  @@unique([id, user_id, conversation_id])
+  @@index([user_id])
+  @@map("order_confirmations")
+}
+
+model HighValueConsent {
+  id              String       @id @default(cuid())
+  user_id         String
+  channel         OrderChannel
+  conversation_id String?
+  cart_version    Int
+  profile_version Int
+  total           Int
+  expires_at      DateTime     @db.Timestamptz(3)
+  used_at         DateTime?    @db.Timestamptz(3)
+  created_at      DateTime     @default(now()) @db.Timestamptz(3)
+
+  user         User          @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  conversation Conversation? @relation(fields: [conversation_id, user_id], references: [id, user_id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([user_id])
+  @@map("high_value_consents")
+}
+
+// Genie only
+
+model ApprovalQuestion {
+  id              String         @id @default(cuid())
+  user_id         String
+  conversation_id String
+  type            QuestionType
+  status          QuestionStatus @default(open)
+  cart_version    Int
+  profile_version Int
+  total           Int
+  confirmation_id String?
+  expires_at      DateTime       @db.Timestamptz(3)
+  answered_at     DateTime?      @db.Timestamptz(3)
+  created_at      DateTime       @default(now()) @db.Timestamptz(3)
+
+  conversation Conversation       @relation(fields: [conversation_id, user_id], references: [id, user_id], onDelete: Cascade, onUpdate: Restrict)
+  confirmation OrderConfirmation? @relation(fields: [confirmation_id, user_id, conversation_id], references: [id, user_id, conversation_id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([conversation_id])
+  @@map("approval_questions")
+}
+
+model GenieApproval {
+  id              String    @id @default(cuid())
+  confirmation_id String    @unique
+  user_id         String
+  conversation_id String
+  expires_at      DateTime  @db.Timestamptz(3)
+  used_at         DateTime? @db.Timestamptz(3)
+  created_at      DateTime  @default(now()) @db.Timestamptz(3)
+
+  confirmation OrderConfirmation @relation(fields: [confirmation_id, user_id, conversation_id], references: [id, user_id, conversation_id], onDelete: Cascade, onUpdate: Restrict)
+  conversation Conversation      @relation(fields: [conversation_id, user_id], references: [id, user_id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@map("genie_approvals")
+}
+
+// Orders: history, never changed by later catalogue edits
+
+model Order {
+  id               String         @id @default(cuid())
+  user_id          String
+  restaurant_id    String
+  // Unique, so one confirmation creates at most one order.
+  confirmation_id  String         @unique
+  total            Int
+  eta_minutes      Int
+  delivery_address String?
+  delivery_city    String
+  delivery_lat     Float
+  delivery_lng     Float
+  location_source  LocationSource
+  placed_at        DateTime       @default(now()) @db.Timestamptz(3)
+  cancelled_at     DateTime?      @db.Timestamptz(3)
+
+  user         User              @relation(fields: [user_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  restaurant   Restaurant        @relation(fields: [restaurant_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  confirmation OrderConfirmation @relation(fields: [confirmation_id, user_id], references: [id, user_id], onDelete: Restrict, onUpdate: Restrict)
+  items        OrderItem[]
+
+  @@unique([id, restaurant_id])
+  @@index([user_id, placed_at])
+  @@map("orders")
+}
+
+model OrderItem {
+  order_id      String
+  dish_id       String
+  restaurant_id String
+  // Name, veg type, allergens and price as they were when ordered.
+  name          String
+  veg_type      VegType
+  allergens     Allergen[]
+  unit_price    Int
+  quantity      Int
+
+  order Order @relation(fields: [order_id, restaurant_id], references: [id, restaurant_id], onDelete: Restrict, onUpdate: Restrict)
+  dish  Dish  @relation(fields: [dish_id, restaurant_id], references: [id, restaurant_id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([order_id, dish_id])
+  @@map("order_items")
 }

@@ -148,6 +148,29 @@
           "max_total": null
         },
         "valid": false
+      },
+      {
+        "why": "quantity left out adds one",
+        "input": {
+          "dish_id": "D0001"
+        },
+        "valid": true
+      },
+      {
+        "why": "set without a quantity",
+        "input": {
+          "dish_id": "D0001",
+          "mode": "set"
+        },
+        "valid": false
+      },
+      {
+        "why": "quantity sent as null",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": null
+        },
+        "valid": false
       }
     ],
     "preview_order": [

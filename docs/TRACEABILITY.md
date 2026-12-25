@@ -1,0 +1,39 @@
+# Requirements traceability
+
+The problem statement is the primary source of truth. Update this as issues land.
+"Planned" means no test exists yet.
+
+| Requirement | Issues | Test |
+|---|---|---|
+| `POST /api/eval/token` creates a fresh user; returns `{"token"}` usable on `/mcp` | 6, 11 | Contract tests exist; public-interface suite planned (24) |
+| Eight tools on `/mcp`, Streamable HTTP, per-user bearer token | 2, 11 | Connection tests (2); tool names tested (23) |
+| Keep dataset ids | 3 | `prisma/database.test.ts` seed verification |
+| M1 sign up, log in, profile | 3, 5 | Planned (5) |
+| M1 every cart and order belongs to one user | 3, 8, 9 | `prisma/database.test.ts`; API tests planned (8, 9) |
+| M2 search filters and ETA | 4, 7 | Planned (4, 7) |
+| M2 order lifecycle PLACED to DELIVERED | 10 | Planned (10) |
+| M2 closed restaurants take no orders (`is_open: false`) | 4, 8, 9 | Planned |
+| M3 typed schemas, works in a real client | 11, 23 | Schema tests (23); client check planned (11) |
+| M3 no order without a valid, unexpired confirmation id | 9, 11 | Planned (24) |
+| M4 multi-turn, one clarifying question, preview and "yes" | 13, 14 | Planned (18) |
+| M5 allergen, diet, above 2,000, injected text | 4, 8, 9, 14 | Planned (24, 18) |
+| M6 at least 25 intents with success, violations, tool calls, latency, cost | 18 | All 40 planned |
+| G1 streaming and tool trace | 15 | Planned |
+| G2 preference memory | 17 | Planned |
+| G3 live tracking | 16 | Planned |
+| Public repo, README, ARCHITECTURE, deployment | 12, 22 | Manual check |
+
+City aliases are normalised in issues 4 and 6.
+
+## Public-interface compatibility suite (issue 24)
+Runs against a deployed URL using only what the evaluator has:
+1. `POST /api/eval/token` with a bare profile.
+2. Connect to `/mcp` with the token.
+3. Search, `get_menu` on R001, `add_to_cart`, preview, place, track, cancel.
+4. Allergen, diet, budget, closed-restaurant, above-2,000 and injection cases.
+
+It uses no internal endpoint, service key, conversation or database access.
+
+## Final evaluation (issue 18)
+All 40 intents, grouped by allergen, diet, budget, ETA, closed restaurant,
+confirmation and injection. Intents the data cannot satisfy are reported.

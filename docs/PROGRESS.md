@@ -72,3 +72,20 @@ Found in review, for issue 11: FastMCP (SDK 1.30.0) silently ignores unknown
 tool arguments, so each tool must validate them with its model.
 
 No endpoint or tool is implemented yet.
+
+## Issue 3: database schema and seeding (2026-12-25)
+
+14 tables, one migration, a repeatable verified seed and database tests, run
+against a local Postgres 18. Seeded: 120 restaurants (9 closed), 3,000 dishes, 25
+each. Applied to the Neon development branch, confirmed by the owner, with the
+same seed counts and no schema drift.
+
+Contract changes with it: signup takes `city` and `diet`; `add_to_cart`
+`quantity` defaults to 1.
+
+Data notes:
+- No open restaurant in Pune, Bengaluru or Delhi has a biryani, so the sample
+  intent asking for 10 paneer biryanis in Pune cannot be satisfied. The data and
+  guardrails are unchanged; the evaluation will report it.
+- The dataset README gives `add_to_cart` with D0001 (a Bengaluru dish) as an
+  example but does not say which city the test user has.
