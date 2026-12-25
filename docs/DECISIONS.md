@@ -139,3 +139,15 @@ towns are not mapped.
 **Why:** The data cannot show that a dish is free of something it does not
 record, so guessing could harm someone. Requiring both Jain fields costs nothing
 (all Jain-friendly dishes are veg) and stays safe if the data changes.
+
+## D18. Own authentication, not an auth library (2026-12-25)
+**Decision:** Approved by the owner. Email and password with Node's `scrypt`, and
+opaque tokens in the existing `auth_tokens` table. Better Auth was considered and
+not used. The cookie accepts only session tokens, the `Authorization` header only
+MCP and Genie tokens. Changing city clears the saved address and coordinates
+unless new ones are sent.
+
+**Why:** A library brings its own tables, routes and response shapes, while the
+schema and contracts were already agreed and tokens must be stored as hashes.
+Revisit if social login, password reset, email verification or two-factor login
+is needed.

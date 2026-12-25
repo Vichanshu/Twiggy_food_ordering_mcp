@@ -1,63 +1,25 @@
-import { execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { fileURLToPath } from "node:url";
-import { PrismaPg } from "@prisma/adapter-pg";
-import "dotenv/config";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { PrismaClient } from "@/generated/prisma/client";
+import type { PrismaClient } from "@/generated/prisma/client";
+import { assertLocal, createTestDatabase, testServerUrl } from "@/lib/test-database";
 import { seed } from "./seed-data";
 
-// Needs a Postgres server on this machine, for example:
-// TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres
-const serverUrl = process.env.TEST_DATABASE_URL;
-const webDir = fileURLToPath(new URL("..", import.meta.url));
-
-// Tests create and drop a database, so only a local server is ever accepted.
-function assertLocal(url: URL) {
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  if (!local || url.searchParams.has("host") || url.searchParams.has("hostaddr")) {
-    throw new Error(`TEST_DATABASE_URL must be a local server, not ${url.host}`);
-  }
-}
-
-const connect = (url: string) =>
-  new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
-
-describe.skipIf(!serverUrl)("database", () => {
-  const name = `twiggy_test_${randomBytes(6).toString("hex")}`;
-  let server: PrismaClient;
+describe.skipIf(!testServerUrl)("database", () => {
+  let database: Awaited<ReturnType<typeof createTestDatabase>>;
   let db: PrismaClient;
-  let url: string;
-
-  const prisma = (...args: string[]) =>
-    execFileSync("npx", ["prisma", ...args], {
-      cwd: webDir,
-      env: { ...process.env, DIRECT_URL: url },
-      encoding: "utf8",
-    });
 
   beforeAll(async () => {
-    const target = new URL(serverUrl!);
-    assertLocal(target);
-    server = connect(target.href);
-    await server.$executeRawUnsafe(`CREATE DATABASE ${name}`);
-    target.pathname = `/${name}`;
-    url = target.href;
-    db = connect(url);
-
-    // Stands in for LangGraph's tables, which migrations must not touch.
-    await db.$executeRawUnsafe("CREATE SCHEMA langgraph");
-    await db.$executeRawUnsafe("CREATE TABLE langgraph.checkpoints (id text)");
-
-    prisma("migrate", "deploy");
+    database = await createTestDatabase(async (empty) => {
+      // Stands in for LangGraph's tables, which migrations must not touch.
+      await empty.$executeRawUnsafe("CREATE SCHEMA langgraph");
+      await empty.$executeRawUnsafe("CREATE TABLE langgraph.checkpoints (id text)");
+    });
+    db = database.db;
     await seed(db);
     await createUsers();
   }, 180_000);
 
   afterAll(async () => {
-    await db?.$disconnect();
-    await server?.$executeRawUnsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-    await server?.$disconnect();
+    await database?.drop();
   });
 
   const soon = () => new Date(Date.now() + 60_000);
@@ -301,7 +263,7 @@ describe.skipIf(!serverUrl)("database", () => {
 
   test("the migrations match the schema, keep the hand-written SQL and skip langgraph", async () => {
     // Exits with an error if the database and schema.prisma differ.
-    prisma("migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema.prisma", "--exit-code");
+    database.prisma("migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema.prisma", "--exit-code");
 
     const index = await db.$queryRaw<{ indexdef: string }[]>`
       SELECT indexdef FROM pg_indexes WHERE indexname = 'approval_questions_one_open_per_conversation'`;

@@ -96,3 +96,24 @@ Data notes:
 including a check of the real dataset and intents. New setting
 `ENFORCE_OPENING_HOURS`, off by default. No API, schema or contract changes; no
 API uses the rules yet (issues 5 to 9).
+
+## Issue 5: authentication and profiles (2026-12-25)
+
+Signup, login, logout, `me`, MCP token creation and revocation, and reading and
+changing the profile. Passwords use scrypt; only SHA-256 hashes of tokens are
+stored. No schema or dependency changes.
+
+Contract changes, approved: signup accepts `allergens`, and
+`POST /api/auth/tokens/revoke` is new. Also 403 `forbidden` is now listed on the
+endpoints that check `Origin`.
+
+Tests call the route handlers against a throwaway local database
+(`lib/test-database.ts`, shared with the database tests).
+
+Limitations:
+- Rate limits are counted per server instance, and the client address comes from
+  `x-forwarded-for`, which only a hosting proxy makes trustworthy. The limit per
+  account does not depend on it.
+- That per-account limit lets someone block a known email's login for 15 minutes.
+- Genie tokens can be made and checked, but nothing issues them until the agent
+  is built.

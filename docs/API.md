@@ -2,8 +2,8 @@
 
 The input and output of every endpoint and MCP tool.
 
-**Status:** these are the agreed shapes. Apart from `GET /api/health`, the REST
-endpoints are not built yet, and `/mcp` has only the `ping` test tool.
+**Status:** these are the agreed shapes. Of the REST endpoints, only health,
+`/api/auth/*` and `/api/profile` are built. `/mcp` has only the `ping` test tool.
 
 | What | Source |
 |---|---|
@@ -68,6 +68,12 @@ and names the order that already exists.
 
 ## Health, auth and profile
 
+**Browser requests.** The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and lasts 7 days. Signup, login and every cookie request that changes data must carry an `Origin` matching the host, or get 403 `forbidden`.
+
+**Token channels.** The cookie accepts only session tokens. `Authorization: Bearer` accepts only MCP and Genie tokens. A request with that header is judged by it alone.
+
+**Rate limits**, counted by each server instance: login 10 per account and 30 per address in 15 minutes, signup 10 per address per hour, new MCP tokens 10 per user per hour.
+
 ### `GET /api/health`
 
 Check that the web app is running.
@@ -86,7 +92,7 @@ Check that the web app is running.
 
 Create an account. Sets the session cookie.
 
-**Auth:** public. **Success:** 201. **Errors:** `validation_error`, `email_taken`, `rate_limited`.
+**Auth:** public. **Success:** 201. **Errors:** `validation_error`, `forbidden`, `email_taken`, `rate_limited`.
 
 **Input**
 
@@ -97,6 +103,7 @@ Create an account. Sets the session cookie.
 | `name` | string | yes | 1 to 80 characters |
 | `city` | string | yes | A city in the data, or an alias |
 | `diet` | string | yes | `veg`, `jain`, `eggetarian`, `nonveg` or an alias |
+| `allergens` | string[] | no | Default `[]`. Unknown words are refused |
 
 Example request body:
 
@@ -106,7 +113,10 @@ Example request body:
   "password": "a-long-password",
   "name": "Asha",
   "city": "Bengaluru",
-  "diet": "veg"
+  "diet": "veg",
+  "allergens": [
+    "peanut"
+  ]
 }
 ```
 
@@ -126,7 +136,7 @@ Example request body:
 
 Sign in. Sets the session cookie.
 
-**Auth:** public. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `rate_limited`.
+**Auth:** public. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `forbidden`, `rate_limited`.
 
 **Input**
 
@@ -152,7 +162,7 @@ Same shape as `POST /api/auth/signup`.
 
 End the session. No body.
 
-**Auth:** session. **Success:** 200. **Errors:** `unauthorized`.
+**Auth:** session. **Success:** 200. **Errors:** `unauthorized`, `forbidden`.
 
 **Output**
 
@@ -179,7 +189,7 @@ Who the cookie or token belongs to. `channel` is `session`, `mcp` or `genie`.
 
 ### `POST /api/auth/tokens`
 
-Create a token for connecting an MCP client. No body.
+Create a token for connecting an MCP client. No body. Until issue 11, `/mcp` does not accept it yet; it works on the REST endpoints only.
 
 The token belongs to the signed-in user, taken from the session cookie; the request cannot name a user. A bearer token cannot create tokens, so neither an MCP client nor the Genie agent can mint more.
 
@@ -189,7 +199,7 @@ Rules for the implementation (issue 5):
 - Return the token once, in this response. Never log it.
 - Check the request's `Origin`, as for every request that uses the cookie.
 
-**Auth:** session. **Success:** 201. **Errors:** `unauthorized`, `rate_limited`.
+**Auth:** session. **Success:** 201. **Errors:** `unauthorized`, `forbidden`, `rate_limited`.
 
 **Output**
 
@@ -198,6 +208,16 @@ Rules for the implementation (issue 5):
   "token": "tw_example_token"
 }
 ```
+
+### `POST /api/auth/tokens/revoke`
+
+Revoke all of the signed-in user's MCP tokens. No body. Session and Genie tokens are not touched.
+
+**Auth:** session. **Success:** 200. **Errors:** `unauthorized`, `forbidden`.
+
+**Output**
+
+Same shape as `GET /api/health`.
 
 ### `GET /api/profile`
 
@@ -224,9 +244,9 @@ Read the profile. `version` goes up on every change.
 
 ### `PATCH /api/profile`
 
-Change any of the fields. A change voids open confirmations and consents.
+Change any of the fields. A change raises `version` and voids open confirmations, consents, approvals and questions. `lat` and `lng` go together. Changing `city` clears the saved `address`, `lat` and `lng` unless new ones are sent.
 
-**Auth:** session. **Success:** 200. **Errors:** `validation_error`, `unauthorized`.
+**Auth:** session. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `forbidden`.
 
 **Input**
 

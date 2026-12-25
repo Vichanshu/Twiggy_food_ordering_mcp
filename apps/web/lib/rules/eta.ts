@@ -26,16 +26,20 @@ export function deliveryPoint(
   };
 }
 
-/** Haversine distance turned into minutes. Not rounded: the ETA rounds once. */
-export function travelMinutes(from: Point, to: Point): number {
+/** Straight-line (haversine) distance. */
+export function distanceKm(from: Point, to: Point): number {
   const radians = (degrees: number) => (degrees * Math.PI) / 180;
   const latHalf = radians(to.lat - from.lat) / 2;
   const lngHalf = radians(to.lng - from.lng) / 2;
   const a =
     Math.sin(latHalf) ** 2 +
     Math.cos(radians(from.lat)) * Math.cos(radians(to.lat)) * Math.sin(lngHalf) ** 2;
-  const km = 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(a));
-  return (km / SPEED_KMH) * 60;
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(a));
+}
+
+/** Not rounded: the ETA rounds once. */
+export function travelMinutes(from: Point, to: Point): number {
+  return (distanceKm(from, to) / SPEED_KMH) * 60;
 }
 
 /**

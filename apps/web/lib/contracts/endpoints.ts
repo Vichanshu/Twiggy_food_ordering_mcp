@@ -50,7 +50,7 @@ export const endpoints: Endpoint[] = [
     body: auth.signupBody,
     response: auth.userResponse,
     mock: "user",
-    errors: [INPUT, "email_taken", "rate_limited"],
+    errors: [INPUT, "forbidden", "email_taken", "rate_limited"],
   },
   {
     method: "post",
@@ -61,7 +61,7 @@ export const endpoints: Endpoint[] = [
     body: auth.loginBody,
     response: auth.userResponse,
     mock: "user",
-    errors: [INPUT, AUTH, "rate_limited"],
+    errors: [INPUT, AUTH, "forbidden", "rate_limited"],
   },
   {
     method: "post",
@@ -71,7 +71,7 @@ export const endpoints: Endpoint[] = [
     status: 200,
     response: okResponse,
     mock: "health",
-    errors: [AUTH],
+    errors: [AUTH, "forbidden"],
   },
   {
     method: "get",
@@ -91,7 +91,17 @@ export const endpoints: Endpoint[] = [
     status: 201,
     response: auth.tokenResponse,
     mock: "token",
-    errors: [AUTH, "rate_limited"],
+    errors: [AUTH, "forbidden", "rate_limited"],
+  },
+  {
+    method: "post",
+    path: "/api/auth/tokens/revoke",
+    summary: "Revoke all of your MCP tokens",
+    auth: "session",
+    status: 200,
+    response: okResponse,
+    mock: "health",
+    errors: [AUTH, "forbidden"],
   },
   {
     method: "get",
@@ -112,7 +122,7 @@ export const endpoints: Endpoint[] = [
     body: auth.profilePatchBody,
     response: auth.profileResponse,
     mock: "profile",
-    errors: [INPUT, AUTH],
+    errors: [INPUT, AUTH, "forbidden"],
   },
   {
     method: "post",

@@ -44,6 +44,13 @@ against `MCP_ALLOWED_HOSTS` and `MCP_ALLOWED_ORIGINS`.
 
 Until issue 11 there is one tool, `ping`, and one token, `MCP_SPIKE_TOKEN`.
 
+## Authentication
+
+Route handlers in `apps/web` identify the caller through `lib/auth/request.ts`:
+a session cookie for the browser, or a bearer token (`mcp` or `genie`) for
+everything else. Tokens are random, and only their hashes are in `auth_tokens`.
+The details are in `API.md`.
+
 ## Contracts
 
 [`API.md`](API.md) lists the input and output of every endpoint and tool. The
