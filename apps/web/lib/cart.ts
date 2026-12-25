@@ -7,7 +7,7 @@ import { voidApprovals } from "@/lib/approvals";
 import type { ErrorCode } from "@/lib/contracts/common";
 import { type cartItemBody, maxItemQuantity } from "@/lib/contracts/orders";
 import { getDb } from "@/lib/db";
-import { checkBudget, requireValue } from "@/lib/profile";
+import { checkBudget, lockProfile, requireValue } from "@/lib/profile";
 import { dishProblem, type Eater, safetyProblem, withinLimit } from "@/lib/rules/dish-rules";
 import { deliveryPoint, etaMinutes, travelMinutes } from "@/lib/rules/eta";
 import { type City, normaliseAllergens, normaliseDiet } from "@/lib/rules/normalise";
@@ -16,12 +16,22 @@ type Change = z.output<typeof cartItemBody>;
 type Problem = { code: ErrorCode; message: string };
 
 // Restaurant descriptions are never selected: they may carry instructions.
-const CART_CONTENTS = {
-  restaurant: { select: { id: true, name: true, city: true, lat: true, lng: true } },
+export const CART_CONTENTS = {
+  restaurant: {
+    select: {
+      id: true,
+      name: true,
+      city: true,
+      lat: true,
+      lng: true,
+      is_open: true,
+      open_hours: true,
+    },
+  },
   items: { include: { dish: true }, orderBy: { dish_id: "asc" } },
 } satisfies Prisma.CartInclude;
 
-type Cart = Prisma.CartGetPayload<{ include: typeof CART_CONTENTS }>;
+export type Cart = Prisma.CartGetPayload<{ include: typeof CART_CONTENTS }>;
 type Line = { quantity: number; dish: Cart["items"][number]["dish"] };
 
 // Strictest first: each allows only dishes that the next one also allows.
@@ -51,7 +61,10 @@ function emptied(cart: Cart): Cart {
  * The restrictions once this request is counted. Exclusions add up, the
  * strictest diet stays, and a limit changes only when one is stated.
  */
-function restrictionsAfter(cart: Cart, change: Change) {
+export function restrictionsAfter(
+  cart: Cart,
+  change: Partial<Pick<Change, "diet" | "exclude_allergens" | "max_total" | "max_eta_minutes">>,
+) {
   const stated = change.diet === undefined ? undefined : requireValue(normaliseDiet(change.diet));
   const excluded = requireValue(normaliseAllergens(change.exclude_allergens ?? []));
   if (change.max_total !== undefined) checkBudget(change.max_total);
@@ -63,7 +76,20 @@ function restrictionsAfter(cart: Cart, change: Change) {
   };
 }
 
-function eaterFor(profile: Profile, restrictions: ReturnType<typeof restrictionsAfter>): Eater {
+/** Whether the request added to what the cart already restricts. */
+export function restrictionsChanged(
+  cart: Cart,
+  restrictions: ReturnType<typeof restrictionsAfter>,
+): boolean {
+  return (
+    restrictions.diet !== cart.diet ||
+    restrictions.max_total !== cart.max_total ||
+    restrictions.max_eta_minutes !== cart.max_eta_minutes ||
+    restrictions.excluded_allergens.length !== cart.excluded_allergens.length
+  );
+}
+
+export function eaterFor(profile: Profile, restrictions: ReturnType<typeof restrictionsAfter>): Eater {
   return {
     city: profile.city as City,
     diet: profile.diet,
@@ -163,12 +189,7 @@ async function refusal(
  */
 export async function changeCart(userId: string, change: Change) {
   const problem = await getDb().$transaction(async (tx) => {
-    // Raising the version by nothing locks the row, which orders this after any
-    // other cart or profile change of the same user.
-    const profile = await tx.profile.update({
-      where: { user_id: userId },
-      data: { version: { increment: 0 } },
-    });
+    const profile = await lockProfile(tx, userId);
     await tx.cart.createMany({ data: [{ user_id: userId }], skipDuplicates: true });
     const saved = await tx.cart.findUniqueOrThrow({
       where: { user_id: userId },
@@ -177,11 +198,7 @@ export async function changeCart(userId: string, change: Change) {
     const cart = change.reset ? emptied(saved) : saved;
 
     const restrictions = restrictionsAfter(cart, change);
-    const restricted =
-      restrictions.diet !== cart.diet ||
-      restrictions.max_total !== cart.max_total ||
-      restrictions.max_eta_minutes !== cart.max_eta_minutes ||
-      restrictions.excluded_allergens.length !== cart.excluded_allergens.length;
+    const restricted = restrictionsChanged(cart, restrictions);
 
     const held = cart.items.find((item) => item.dish_id === change.dish_id);
     const before = held?.quantity ?? 0;

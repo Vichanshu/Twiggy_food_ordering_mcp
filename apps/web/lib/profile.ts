@@ -1,6 +1,6 @@
 // Reading, checking and changing a profile.
 import type { z } from "zod";
-import type { Profile } from "@/generated/prisma/client";
+import type { Prisma, Profile } from "@/generated/prisma/client";
 import { apiError } from "@/lib/api";
 import { voidApprovals } from "@/lib/approvals";
 import type { profilePatchBody } from "@/lib/contracts/auth";
@@ -92,4 +92,13 @@ export async function updateProfile(userId: string, patch: z.output<typeof profi
 
 export function findProfile(userId: string): Promise<Profile> {
   return getDb().profile.findUniqueOrThrow({ where: { user_id: userId } });
+}
+
+/**
+ * Raising the version by nothing locks the profile row until the transaction
+ * ends. Cart, profile and order changes of one user all take this lock, so they
+ * happen one at a time.
+ */
+export function lockProfile(tx: Prisma.TransactionClient, userId: string): Promise<Profile> {
+  return tx.profile.update({ where: { user_id: userId }, data: { version: { increment: 0 } } });
 }

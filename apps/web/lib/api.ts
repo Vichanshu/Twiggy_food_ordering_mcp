@@ -2,8 +2,9 @@
 import type { z } from "zod";
 import { ERROR_STATUS, type ErrorCode } from "@/lib/contracts/common";
 
-export function apiError(code: ErrorCode, message: string): Response {
-  return Response.json({ code, message }, { status: ERROR_STATUS[code] });
+// Only confirmation_used has something extra: the order it already made.
+export function apiError(code: ErrorCode, message: string, extra?: { order_id: string }): Response {
+  return Response.json({ code, message, ...extra }, { status: ERROR_STATUS[code] });
 }
 
 /**
