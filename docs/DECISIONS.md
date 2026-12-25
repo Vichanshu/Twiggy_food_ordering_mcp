@@ -204,3 +204,16 @@ the service key in agent state, a prompt or a log.
 
 **Limit:** for an external MCP client the server cannot tell whether a person or
 its model acknowledged a total (D5).
+
+## D22. Order status is a sped-up simulation (2026-12-26)
+**Decision:** Approved by the owner. Status is derived from `placed_at` and
+`cancelled_at` on the web server's clock, as listed in `API.md` under "Order
+status". An order is delivered after seven minutes, unrelated to `eta_minutes`.
+
+**Why:** A demo must finish in minutes, and nothing has to run in the background.
+
+**Required of issues 13 and 14:** `cancel_order` accepts a Genie token and needs
+no recorded approval, so Genie must get the user's explicit approval before it
+calls it.
+
+**Note:** changing `ORDER_STATUS_SECONDS` changes the status of existing orders.

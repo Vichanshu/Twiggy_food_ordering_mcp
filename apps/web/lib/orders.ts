@@ -1,6 +1,6 @@
-// Preview, consent, approval and placement. Every step runs in one transaction
-// under the same lock as cart and profile changes, so what is checked is what is
-// ordered.
+// Preview, consent, approval, placement, tracking and cancellation. Every change
+// runs in one transaction under the same lock as cart and profile changes, so
+// what is checked is what is ordered.
 import type { z } from "zod";
 import type { OrderChannel, Prisma, Profile } from "@/generated/prisma/client";
 import { apiError } from "@/lib/api";
@@ -15,7 +15,12 @@ import {
   restrictionsChanged,
 } from "@/lib/cart";
 import type { ErrorCode } from "@/lib/contracts/common";
-import type { approveBody, consentBody, previewBody } from "@/lib/contracts/orders";
+import type {
+  approveBody,
+  consentBody,
+  orderPageQuery,
+  previewBody,
+} from "@/lib/contracts/orders";
 import { getDb } from "@/lib/db";
 import { lockProfile } from "@/lib/profile";
 import {
@@ -25,6 +30,7 @@ import {
   overProfileBudget,
 } from "@/lib/rules/dish-rules";
 import { deliveryPoint, etaMinutes, travelMinutes } from "@/lib/rules/eta";
+import { canCancel, orderTimeline } from "@/lib/rules/order-status";
 
 const CONFIRMATION_MINUTES = 5;
 const CONSENT_MINUTES = 10;
@@ -48,6 +54,36 @@ const linesOf = (cart: Cart) =>
     quantity,
     line_total: quantity * dish.price,
   }));
+
+const ORDER_CONTENTS = {
+  restaurant: { select: { id: true, name: true } },
+  items: { orderBy: { dish_id: "asc" } },
+} satisfies Prisma.OrderInclude;
+
+type StoredOrder = Prisma.OrderGetPayload<{ include: typeof ORDER_CONTENTS }>;
+
+/** An order as every endpoint returns it, with its status at `now`. */
+function orderView(order: StoredOrder, now: Date) {
+  const timeline = orderTimeline(order.placed_at, order.cancelled_at, now);
+  return {
+    id: order.id,
+    status: timeline.at(-1)!.status,
+    restaurant: order.restaurant,
+    items: order.items.map((item) => ({
+      dish_id: item.dish_id,
+      name: item.name,
+      veg_type: item.veg_type,
+      allergens: item.allergens,
+      unit_price: item.unit_price,
+      quantity: item.quantity,
+      line_total: item.quantity * item.unit_price,
+    })),
+    total: order.total,
+    eta_minutes: order.eta_minutes,
+    placed_at: order.placed_at.toISOString(),
+    timeline: timeline.map(({ status, at }) => ({ status, at: at.toISOString() })),
+  };
+}
 
 function findCart(tx: Tx, userId: string): Promise<Cart | null> {
   return tx.cart.findUnique({ where: { user_id: userId }, include: CART_CONTENTS });
@@ -382,6 +418,8 @@ export async function placeOrder(identity: Identity, confirmationId: string) {
         user_id: userId,
         restaurant_id: checked.restaurant.id,
         confirmation_id: confirmationId,
+        // The web server's clock, which also reads the status later.
+        placed_at: new Date(),
         total: checked.total,
         eta_minutes: checked.eta_minutes,
         delivery_address: profile.address,
@@ -400,6 +438,7 @@ export async function placeOrder(identity: Identity, confirmationId: string) {
           })),
         },
       },
+      include: ORDER_CONTENTS,
     });
 
     // The next order starts with an empty, unrestricted cart.
@@ -417,16 +456,59 @@ export async function placeOrder(identity: Identity, confirmationId: string) {
     });
     await voidApprovals(tx, userId);
 
-    const placedAt = order.placed_at.toISOString();
-    return {
-      id: order.id,
-      status: "PLACED" as const,
-      restaurant: checked.restaurant,
-      items,
-      total: order.total,
-      eta_minutes: order.eta_minutes,
-      placed_at: placedAt,
-      timeline: [{ status: "PLACED" as const, at: placedAt }],
-    };
+    return orderView(order, order.placed_at);
+  });
+}
+
+export async function listOrders(userId: string, { page, limit }: z.output<typeof orderPageQuery>) {
+  const db = getDb();
+  const where = { user_id: userId };
+  const [total, orders] = await Promise.all([
+    db.order.count({ where }),
+    db.order.findMany({
+      where,
+      include: ORDER_CONTENTS,
+      // The id settles orders placed at the same instant, so pages never overlap.
+      orderBy: [{ placed_at: "desc" }, { id: "desc" }],
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+  ]);
+  const now = new Date();
+  return {
+    orders: orders.map((order) => orderView(order, now)),
+    total,
+    page,
+    limit,
+    has_more: page * limit < total,
+  };
+}
+
+/** The order, only if it is this user's. Anyone else's looks like it is not there. */
+async function findOwnOrder(db: Tx, userId: string, id: string): Promise<StoredOrder> {
+  const order = await db.order.findFirst({
+    where: { id, user_id: userId },
+    include: ORDER_CONTENTS,
+  });
+  if (!order) throw apiError("not_found", "No such order");
+  return order;
+}
+
+export async function trackOrder(userId: string, id: string) {
+  return orderView(await findOwnOrder(getDb(), userId, id), new Date());
+}
+
+export async function cancelOrder(userId: string, id: string) {
+  return getDb().$transaction(async (tx) => {
+    // Two cancellations take turns, so the second one sees the first.
+    await lockProfile(tx, userId);
+    const order = await findOwnOrder(tx, userId, id);
+    const now = new Date();
+    const { status } = orderView(order, now);
+    if (!canCancel(status)) {
+      throw apiError("cancel_not_allowed", `An order that is ${status} cannot be cancelled`);
+    }
+    await tx.order.update({ where: { id }, data: { cancelled_at: now } });
+    return orderView({ ...order, cancelled_at: now }, now);
   });
 }

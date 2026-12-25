@@ -4,7 +4,7 @@ The input and output of every endpoint and MCP tool.
 
 **Status:** these are the agreed shapes. Of the REST endpoints, only health,
 `/api/auth/*`, `/api/profile`, `/api/eval/token`, `/api/restaurants*`,
-`/api/dishes/{id}`, `/api/cart*`, `/api/orders/preview`, `POST /api/orders`
+`/api/dishes/{id}`, `/api/cart*`, `/api/orders*` (except `/events`)
 and `/api/internal/orders/*` are built. `/mcp` has only the `ping` test tool.
 
 | What | Source |
@@ -835,6 +835,26 @@ Past orders.
   "has_more": false
 }
 ```
+
+### Order status
+
+**This is an accelerated delivery simulation.** An order is `DELIVERED` seven minutes after it is placed, whatever its `eta_minutes`, which stays the estimate of the real delivery time.
+
+| Seconds since placing | Status |
+|---|---|
+| 0 | `PLACED` |
+| 30 | `ACCEPTED` |
+| 120 | `PREPARING` |
+| 240 | `OUT_FOR_DELIVERY` |
+| 420 | `DELIVERED` |
+
+Nothing runs in the background: the status is worked out when the order is read. `ORDER_STATUS_SECONDS` (default `30,120,240,420`) changes the times. It must be four increasing whole numbers above 0, or order requests fail with `internal_error`.
+
+- History is newest first. Orders placed at the same instant are ordered by id.
+- A user sees and cancels all of their own orders, from any client or conversation. Anyone else's is `not_found`.
+- Cancelling works in `PLACED` and `ACCEPTED` only; an already cancelled order is `cancel_not_allowed`. The items do not return to the cart.
+- A cancelled order's timeline holds the statuses it reached, then `CANCELLED`.
+- Cancelling with the browser cookie needs the site's own origin. A bearer token does not.
 
 ### `GET /api/orders/{id}`
 

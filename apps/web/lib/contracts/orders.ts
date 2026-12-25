@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { allergen, diet, id, pageInfo, rupees, timestamp, VEG_TYPES } from "./common";
+import { allergen, diet, id, pageInfo, pageQuery, rupees, timestamp, VEG_TYPES } from "./common";
 
 // The most of one dish in a cart, for one request and for the resulting quantity.
 export function maxItemQuantity(): number {
@@ -145,6 +145,8 @@ export const orderResponse = z.strictObject({
   placed_at: timestamp,
   timeline: z.array(z.strictObject({ status: orderStatus, at: timestamp })),
 });
+
+export const orderPageQuery = z.strictObject(pageQuery);
 
 export const orderListResponse = z.strictObject({
   orders: z.array(orderResponse),

@@ -161,3 +161,10 @@ No contract, schema or dependency changes.
 
 A new order reports `PLACED`; later statuses, tracking and cancelling are issue
 10. Approval questions and Genie tokens are created only by tests so far.
+
+## Issue 10: order status, history, tracking and cancellation (2026-12-26)
+
+`GET /api/orders`, `GET /api/orders/{id}` and `POST /api/orders/{id}/cancel`.
+The status is a sped-up simulation worked out from the time since placing
+(`lib/rules/order-status.ts`); `ORDER_STATUS_SECONDS` changes the times. No
+contract, schema or dependency changes.
