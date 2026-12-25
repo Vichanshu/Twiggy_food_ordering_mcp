@@ -1,5 +1,6 @@
 // Who is calling. The browser cookie holds only session tokens, and the
 // Authorization header only mcp and genie tokens; neither is accepted as the other.
+import { createHash, timingSafeEqual } from "node:crypto";
 import { apiError } from "@/lib/api";
 import { findIdentity, type Identity, SESSION_SECONDS } from "@/lib/auth/tokens";
 import { getDb } from "@/lib/db";
@@ -50,11 +51,37 @@ export async function requireSession(request: Request): Promise<Identity> {
 /** For endpoints open to a browser or a bearer token. */
 export async function requireUser(request: Request): Promise<Identity> {
   // A request that sends the header is judged by it alone, never by the cookie.
-  const header = request.headers.get("authorization");
-  if (header === null) return requireSession(request);
+  if (!request.headers.has("authorization")) return requireSession(request);
+  return requireToken(request);
+}
 
+/** For endpoints that take a bearer token only, never the browser cookie. */
+export async function requireToken(request: Request): Promise<Identity> {
+  const header = request.headers.get("authorization") ?? "";
   const token = /^Bearer (\S+)$/i.exec(header)?.[1];
   const identity = token && (await findIdentity(getDb(), token, ["mcp", "genie"]));
   if (!identity) throw unauthorized();
+  return identity;
+}
+
+// Hashed first so both sides have one length, which timingSafeEqual needs.
+const digest = (value: string) => createHash("sha256").update(value).digest();
+
+/**
+ * For the endpoints that record what a person agreed to. They need a Genie token
+ * and the key only our Python service holds. Without a configured key they are off.
+ */
+export async function requireGenieService(request: Request): Promise<Identity> {
+  const identity = await requireToken(request);
+  const expected = process.env.INTERNAL_SERVICE_KEY;
+  const given = request.headers.get("x-service-key");
+  if (
+    identity.channel !== "genie" ||
+    !expected ||
+    !given ||
+    !timingSafeEqual(digest(given), digest(expected))
+  ) {
+    throw apiError("forbidden", "Only the Genie service may call this");
+  }
   return identity;
 }

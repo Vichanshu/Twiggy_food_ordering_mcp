@@ -4,7 +4,8 @@ The input and output of every endpoint and MCP tool.
 
 **Status:** these are the agreed shapes. Of the REST endpoints, only health,
 `/api/auth/*`, `/api/profile`, `/api/eval/token`, `/api/restaurants*`,
-`/api/dishes/{id}` and `/api/cart*` are built. `/mcp` has only the `ping` test tool.
+`/api/dishes/{id}`, `/api/cart*`, `/api/orders/preview`, `POST /api/orders`
+and `/api/internal/orders/*` are built. `/mcp` has only the `ping` test tool.
 
 | What | Source |
 |---|---|
@@ -610,6 +611,17 @@ Example request body:
 Same shape as `GET /api/cart`.
 
 ## Orders
+
+**Rules for preview and placement**
+- Both take a bearer token only, never the browser cookie.
+- Restrictions sent to preview are saved on the cart, also when the preview is refused.
+- A new preview voids the user's earlier unused confirmations. A confirmation lasts 5 minutes, or less if the consent it needs expires sooner.
+- Placement checks everything again, including prices and the delivery limit.
+- An order empties the cart and clears its restrictions. Profile restrictions stay.
+- `confirmation_used` with the `order_id` is returned only to the user, channel and conversation that made the confirmation. Anyone else gets `confirmation_invalid`.
+- The internal endpoints need an open approval question in the token's conversation: a consent question with the same cart version, profile version and total, or a confirmation question for that confirmation. Without one, consent is `forbidden` and approval is `confirmation_invalid`. Recording it marks the question accepted.
+- External MCP clients never use the internal endpoints or the service key.
+- **Limitation: human confirmation is not proven for external MCP clients.** The server checks the confirmation id, the cart and, above ₹2,000, an acknowledged total and cart version, but it cannot tell whether a person agreed or the client's model did on its own. Only Genie requires a recorded approval.
 
 ### `POST /api/orders/preview`
 

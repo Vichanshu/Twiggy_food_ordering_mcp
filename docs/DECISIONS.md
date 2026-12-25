@@ -184,3 +184,23 @@ limit is refused with `validation_error`.
 
 **For issues 13 and 14:** Genie must send `reset` only after the user asks for a
 new order.
+
+## D21. Ordering behaviour (2026-12-25)
+**Decision:** Approved by the owner. As listed in `API.md` under "Orders". The
+internal endpoints claim the conversation's open approval question themselves,
+so their inputs stay as agreed. The service key is read only by the web routes
+that check it, and by Genie's server code later.
+
+**Why:** An approval must answer one specific question that is still open, and
+only our own service may say that a person agreed.
+
+**Required of issues 13 and 14:** Genie must get the user's actual approval (a
+button press or an exact "yes" on the open question) before it calls `approve`
+and then places the order. The model can never call either by itself (D4).
+
+**For issues 13 and 14:** create the approval question before calling these
+endpoints, and do not mark it answered first: the endpoint does that. Never put
+the service key in agent state, a prompt or a log.
+
+**Limit:** for an external MCP client the server cannot tell whether a person or
+its model acknowledged a total (D5).

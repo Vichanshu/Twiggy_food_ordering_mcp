@@ -152,3 +152,12 @@ One migration adds that column. No dependency changes.
 
 The migration was tested on a local database, including an upgrade of one that
 already had a cart, then applied to the Neon development branch.
+
+## Issue 9: preview, consent, confirmation and placement (2026-12-25)
+
+`POST /api/orders/preview`, `POST /api/orders` and the two internal endpoints.
+Every step is one transaction under the same lock as cart and profile changes.
+No contract, schema or dependency changes.
+
+A new order reports `PLACED`; later statuses, tracking and cancelling are issue
+10. Approval questions and Genie tokens are created only by tests so far.
