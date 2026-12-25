@@ -139,3 +139,16 @@ database. No contract, schema or dependency changes.
 
 Tested on the real dataset, including every city, diet and single allergen.
 `max_eta_minutes` and delivery times assume the fixed speed of D9.
+
+## Issue 8: cart with guardrails (2026-12-25)
+
+`GET /api/cart` and `POST /api/cart/items`. Each change is one transaction that
+locks the user's profile row, so cart and profile changes cannot interleave.
+`lib/approvals.ts` voids pending approvals for both.
+
+Contract changes, approved: `POST /api/cart/items` lists 403 `forbidden`, takes
+optional `reset` and `max_eta_minutes`, and the cart shows `max_eta_minutes`.
+One migration adds that column. No dependency changes.
+
+The migration was tested on a local database, including an upgrade of one that
+already had a cart, then applied to the Neon development branch.

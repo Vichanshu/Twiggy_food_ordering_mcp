@@ -48,6 +48,7 @@
       "total": 915,
       "eta_minutes": 57,
       "max_total": 1000,
+      "max_eta_minutes": null,
       "diet": null,
       "excluded_allergens": [
         "peanut"

@@ -190,6 +190,7 @@ model Cart {
   // Only ever goes up, so an old confirmation cannot match a new cart.
   version            Int        @default(0)
   max_total          Int?
+  max_eta_minutes    Int?
   diet               Diet?
   excluded_allergens Allergen[]
 

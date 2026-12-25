@@ -93,8 +93,17 @@ class AddToCartInput(Input):
     diet: str | None = None
     exclude_allergens: list[str] | None = None
     max_total: int | None = Field(None, gt=0)
+    max_eta_minutes: int | None = Field(None, gt=0, le=1440)
+    reset: bool = Field(
+        False,
+        description="Start a new order: clear the cart and its restrictions, then add this dish. "
+        "Use only when the user explicitly asks for a new order, never to swap a dish. "
+        "Profile restrictions are not affected.",
+    )
 
-    _no_null = field_validator("diet", "exclude_allergens", "max_total", mode="before")(refuse_null)
+    _no_null = field_validator(
+        "diet", "exclude_allergens", "max_total", "max_eta_minutes", mode="before"
+    )(refuse_null)
 
     @model_validator(mode="after")
     def quantity_fits_the_mode(self) -> "AddToCartInput":
@@ -102,6 +111,8 @@ class AddToCartInput(Input):
             raise ValueError("mode set needs a quantity")
         if self.quantity == 0 and self.mode == "add":
             raise ValueError("quantity 0 removes an item and needs mode set")
+        if self.quantity == 0 and self.reset:
+            raise ValueError("reset starts a new order with a dish, so quantity cannot be 0")
         return self
 
 
@@ -210,6 +221,7 @@ class CartOutput(Model):
     total: Count
     eta_minutes: Count | None
     max_total: Count | None
+    max_eta_minutes: Count | None
     diet: Diet | None
     excluded_allergens: list[Allergen]
 

@@ -2,6 +2,7 @@
 import type { z } from "zod";
 import type { Profile } from "@/generated/prisma/client";
 import { apiError } from "@/lib/api";
+import { voidApprovals } from "@/lib/approvals";
 import type { profilePatchBody } from "@/lib/contracts/auth";
 import { getDb } from "@/lib/db";
 import { deliveryPoint, distanceKm } from "@/lib/rules/eta";
@@ -84,15 +85,7 @@ export async function updateProfile(userId: string, patch: z.output<typeof profi
       },
     });
 
-    const now = new Date();
-    const unused = { where: { user_id: userId, used_at: null }, data: { expires_at: now } };
-    await tx.orderConfirmation.updateMany(unused);
-    await tx.highValueConsent.updateMany(unused);
-    await tx.genieApproval.updateMany(unused);
-    await tx.approvalQuestion.updateMany({
-      where: { user_id: userId, status: "open" },
-      data: { status: "closed" },
-    });
+    await voidApprovals(tx, userId);
     return profile;
   });
 }

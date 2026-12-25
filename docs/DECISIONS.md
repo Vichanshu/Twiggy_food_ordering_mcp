@@ -160,3 +160,27 @@ restaurants are visible only when asked for, and the budget filters are per dish
 
 **Why:** An empty list for another city would read as "no food there", and the
 data has no basis for a total before quantities are chosen.
+
+## D20. Cart restrictions are kept, never dropped (2026-12-25)
+**Decision:** Approved by the owner. As listed in `API.md` under
+`POST /api/cart/items`. Restrictions stated in a request are saved even when the
+dish is refused. A new exclusion that conflicts with the cart is kept, voids
+approvals and blocks additions; checkout must block too (issue 9). Profile
+restrictions are never changed by a cart request.
+
+**Why:** A silently discarded "no peanuts" could harm someone.
+
+Two optional fields were added to `add_to_cart`, approved by the owner.
+`reset` is the only way to clear order restrictions before an order is placed.
+A refused reset keeps the old items and limits and saves nothing else, except
+newly stated allergen exclusions, which void approvals (owner's rule: an allergy
+is never dropped).
+`max_eta_minutes` is stored on the cart (migration `20261225120000_cart_max_eta`).
+Both limits change only when stated. No new error code was added: a delivery
+limit is refused with `validation_error`.
+
+**For issue 9:** preview and placement must check the whole cart with
+`cartProblem` in `lib/cart.ts`, including the delivery limit.
+
+**For issues 13 and 14:** Genie must send `reset` only after the user asks for a
+new order.
