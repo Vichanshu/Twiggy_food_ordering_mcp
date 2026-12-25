@@ -37,7 +37,7 @@ Python service:
 cd apps/ai
 cp .env.example .env   # fill in the Neon direct string
 python3 -m venv .venv && source .venv/bin/activate
-pip install --require-hashes -r requirements.lock
+pip install --require-hashes -r requirements.txt
 pip install --require-hashes -r requirements-dev.lock
 uvicorn app.main:app --reload --port 8000   # http://localhost:8000/health
 ```
@@ -138,7 +138,7 @@ cd apps/ai && ruff check . && ruff format --check . && mypy && pytest
 Edit `requirements.in`, then in `apps/ai`:
 
 ```bash
-pip-compile --generate-hashes --strip-extras -o requirements.lock requirements.in
+pip-compile --generate-hashes --strip-extras -o requirements.txt requirements.in
 ```
 
 ```bash

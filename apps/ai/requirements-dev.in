@@ -1,4 +1,4 @@
--c requirements.lock
+-c requirements.txt
 pip-tools
 pytest
 ruff

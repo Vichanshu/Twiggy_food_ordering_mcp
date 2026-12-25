@@ -79,7 +79,10 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
 
 ## Next
 
-Issue 12 (first deployment).
+Issue 12 (first deployment, D24). The repository is prepared on
+`chore/12-deploy-setup`. The production database is ready (the `production`
+branch; local work uses `dev`, D25). Then: create the two
+Vercel projects, and check the public URL, including streaming and start-up time.
 
 ## Open questions
 
