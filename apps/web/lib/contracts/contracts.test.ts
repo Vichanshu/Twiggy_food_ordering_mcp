@@ -119,6 +119,7 @@ describe("safety of the order flow", () => {
     expect(find("/api/internal/orders/consent")[0].auth).toBe("internal");
     expect(find("/api/internal/orders/approve")[0].auth).toBe("internal");
     expect(find("/api/auth/tokens")[0].auth).toBe("session");
+    expect(find("/api/auth/tokens/revoke")[0].auth).toBe("session");
   });
 
   test("the browser never receives a confirmation id", () => {

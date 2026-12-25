@@ -5,6 +5,7 @@ The problem statement is the primary source of truth. Update this as issues land
 
 | Requirement | Issues | Test |
 |---|---|---|
+| Auth and profile, per-user tokens | 5 | Route tests for rejected tokens, channels, origin, rate limits and user isolation |
 | `POST /api/eval/token` creates a fresh user; returns `{"token"}` usable on `/mcp` | 6, 11 | Contract tests exist; public-interface suite planned (24) |
 | Eight tools on `/mcp`, Streamable HTTP, per-user bearer token | 2, 11 | Connection tests (2); tool names tested (23) |
 | Keep dataset ids | 3 | `prisma/database.test.ts` seed verification |

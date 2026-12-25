@@ -8,6 +8,8 @@ export const signupBody = z.strictObject({
   // Every profile needs these two. Aliases are normalised by the server.
   city: z.string().min(1),
   diet: z.string().min(1),
+  // Asked at signup so a new account is never ordered for without its allergies.
+  allergens: z.array(z.string()).default([]),
 });
 
 export const loginBody = z.strictObject({
