@@ -45,12 +45,20 @@ database). Merging to `main` deploys both. Migrations are run by hand.
   and Vercel would read it instead of `requirements.txt` and install nothing.
 - The Python service gets no database address until the agent needs one.
 
-To set up a database, put its `DATABASE_URL` and `DIRECT_URL` in
-`apps/web/.env.neon-production` (ignored by Git), then in `apps/web`, after
-checking the host:
+One Neon project has two branches:
+
+| Branch | Used by |
+|---|---|
+| `production` | the deployed apps only |
+| `dev` | local `.env` files |
+
+Never put the `production` strings in a local `.env`: `npm run db:migrate` can
+reset the database it points to. To apply a new migration to the live site, try
+it on `dev` first, then run it once from `apps/web` with the production direct
+string given only to that command:
 
 ```bash
-(set -a; . ./.env.neon-production; set +a; npm run db:deploy && npm run db:seed)
+DIRECT_URL='<production direct string>' npm run db:deploy
 ```
 
 ## Health

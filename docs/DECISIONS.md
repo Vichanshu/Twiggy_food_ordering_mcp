@@ -241,3 +241,10 @@ request may stream for up to 300 seconds, which suits MCP and chat replies.
 **Limits:** the order status stream (issue 16) can outlast that, so the browser
 must reconnect or poll. Rate limits are counted per instance. If start-up after
 idle is too slow, or streaming fails, move the Python service to Render.
+
+## D25. The first database became production; development has its own branch (2026-12-26)
+**Decision:** Approved by the owner. The Neon branch used so far, `production`,
+serves the deployed apps. A `dev` branch copied from it serves local work.
+
+**Why:** It already had every migration and the dataset. Sharing one database
+would let local testing, or a migration reset, damage the live site.

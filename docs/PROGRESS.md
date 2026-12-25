@@ -189,3 +189,7 @@ tracked an order against the local apps.
 `vercel.json` for `sin1`, and `apps/ai/.vercelignore` hides `pyproject.toml`.
 Vercel's manifest reader finds 0 packages with that file visible and all 67
 pinned ones without it. Nothing is deployed yet.
+
+Local `.env` files now point to a new Neon `dev` branch. It reports the schema up
+to date, with 120 restaurants and 3000 dishes. The earlier branch, `production`,
+is left for the deployed apps.
