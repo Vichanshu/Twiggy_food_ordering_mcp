@@ -2,6 +2,82 @@
   "inputs": {
     "add_to_cart": [
       {
+        "why": "new order",
+        "input": {
+          "dish_id": "D0001",
+          "reset": true
+        },
+        "valid": true
+      },
+      {
+        "why": "delivery limit",
+        "input": {
+          "dish_id": "D0001",
+          "max_eta_minutes": 30
+        },
+        "valid": true
+      },
+      {
+        "why": "reset cannot only remove",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": 0,
+          "mode": "set",
+          "reset": true
+        },
+        "valid": false
+      },
+      {
+        "why": "reset false may remove",
+        "input": {
+          "dish_id": "D0001",
+          "quantity": 0,
+          "mode": "set",
+          "reset": false
+        },
+        "valid": true
+      },
+      {
+        "why": "zero delivery limit",
+        "input": {
+          "dish_id": "D0001",
+          "max_eta_minutes": 0
+        },
+        "valid": false
+      },
+      {
+        "why": "delivery limit above a day",
+        "input": {
+          "dish_id": "D0001",
+          "max_eta_minutes": 1441
+        },
+        "valid": false
+      },
+      {
+        "why": "reset as text",
+        "input": {
+          "dish_id": "D0001",
+          "reset": "true"
+        },
+        "valid": false
+      },
+      {
+        "why": "null reset",
+        "input": {
+          "dish_id": "D0001",
+          "reset": null
+        },
+        "valid": false
+      },
+      {
+        "why": "null delivery limit",
+        "input": {
+          "dish_id": "D0001",
+          "max_eta_minutes": null
+        },
+        "valid": false
+      },
+      {
         "why": "add one",
         "input": {
           "dish_id": "D0001",

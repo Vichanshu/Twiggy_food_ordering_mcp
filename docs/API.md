@@ -3,8 +3,8 @@
 The input and output of every endpoint and MCP tool.
 
 **Status:** these are the agreed shapes. Of the REST endpoints, only health,
-`/api/auth/*`, `/api/profile`, `/api/eval/token`, `/api/restaurants*` and
-`/api/dishes/{id}` are built. `/mcp` has only the `ping` test tool.
+`/api/auth/*`, `/api/profile`, `/api/eval/token`, `/api/restaurants*`,
+`/api/dishes/{id}` and `/api/cart*` are built. `/mcp` has only the `ping` test tool.
 
 | What | Source |
 |---|---|
@@ -545,6 +545,7 @@ The current cart. An empty cart has `restaurant: null` and no items.
   "total": 915,
   "eta_minutes": 57,
   "max_total": 1000,
+  "max_eta_minutes": null,
   "diet": null,
   "excluded_allergens": [
     "peanut"
@@ -565,7 +566,18 @@ Neither is safe to retry blindly. `add` would add again, and `set` could overwri
 
 The limit for one dish is `MAX_ITEM_QUANTITY`, 100 by default. It applies to the request and to the resulting quantity, and going over returns `validation_error`.
 
-**Auth:** user. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `not_found`, `diet_conflict`, `allergen_conflict`, `restaurant_closed`, `different_city`, `different_restaurant`, `budget_exceeded`.
+**Rules**
+- A dish is added only if it passes diet, allergy, city and open checks, comes from the cart's restaurant and keeps the total within `max_total` and delivery within `max_eta_minutes`. Removing or reducing is always allowed.
+- `exclude_allergens` add up, the strictest `diet` stays, and `max_total` and `max_eta_minutes` change only when a request states one.
+- **A refused request can still change the cart:** its restrictions are saved, `version` goes up and pending approvals are voided, and the error message says they were saved. Read the cart after such an error.
+- A delivery time over the limit is a `validation_error`.
+- `reset: true` empties the cart and clears the order's diet, exclusions, budget and delivery limit, then adds the dish. If the dish is refused, the old items and limits stay, with one exception: **allergen exclusions newly stated in that request are still saved**, `version` goes up and pending approvals are voided. Checkout is blocked while a dish conflicts with them. Profile restrictions are never cleared. Send it only when the user explicitly asks for a new order, never to swap a dish. The server cannot check what the user said.
+- If a dish already in the cart breaks the profile or a restriction, nothing more can be added until it is removed.
+- Removing the last dish frees the restaurant. The restrictions stay until an order is placed.
+- A change to items or restrictions raises `version` and voids pending approvals. A request that changes nothing does neither.
+- A browser cookie needs a matching `Origin` (403 `forbidden`). A bearer token does not.
+
+**Auth:** user. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `forbidden`, `not_found`, `diet_conflict`, `allergen_conflict`, `restaurant_closed`, `different_city`, `different_restaurant`, `budget_exceeded`.
 
 **Input**
 
@@ -577,6 +589,8 @@ The limit for one dish is `MAX_ITEM_QUANTITY`, 100 by default. It applies to the
 | `diet` | string | no | Stricter diet for this order |
 | `exclude_allergens` | string[] | no | Extra exclusions for this order |
 | `max_total` | integer | no | Order budget; a newer value replaces it |
+| `max_eta_minutes` | integer | no | Longest delivery time for this order, 1 to 1440; a newer value replaces it |
+| `reset` | boolean | no | Start a new order. Default `false` |
 
 Example request body:
 
@@ -1167,6 +1181,7 @@ Each event is one `data:` line. The example lists one of every kind, not one rea
       "total": 915,
       "eta_minutes": 57,
       "max_total": 1000,
+      "max_eta_minutes": null,
       "diet": null,
       "excluded_allergens": [
         "peanut"
@@ -1328,7 +1343,7 @@ arguments are refused.
 |---|---|---|---|
 | `search_restaurants` | `GET /api/restaurants` | `city?, cuisine?, query?, diet?, exclude_allergens?, max_price?, max_total?, min_rating?, max_eta_minutes?, min_spice_level?, open_only?, page?, limit?, sort_by?, sort_order?` | search result |
 | `get_menu` | `GET /api/restaurants/{id}/menu` | `restaurant_id, diet?, exclude_allergens?, max_price?` | menu |
-| `add_to_cart` | `POST /api/cart/items` | `dish_id, quantity?, mode?, diet?, exclude_allergens?, max_total?` | cart |
+| `add_to_cart` | `POST /api/cart/items` | `dish_id, quantity?, mode?, diet?, exclude_allergens?, max_total?, max_eta_minutes?, reset?` | cart |
 | `view_cart` | `GET /api/cart` | none | cart |
 | `preview_order` | `POST /api/orders/preview` | `max_total?, exclude_allergens?, acknowledged_total?, cart_version?` | preview |
 | `place_order` | `POST /api/orders` | `confirmation_id` | order |

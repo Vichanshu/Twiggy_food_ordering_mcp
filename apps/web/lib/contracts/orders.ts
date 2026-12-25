@@ -27,6 +27,7 @@ export const cartResponse = z.strictObject({
   eta_minutes: z.number().int().nonnegative().nullable(),
   // Restrictions stated for this order. They only tighten the profile.
   max_total: rupees.nullable(),
+  max_eta_minutes: z.number().int().positive().nullable(),
   diet: diet.nullable(),
   excluded_allergens: z.array(allergen),
 });
@@ -45,6 +46,13 @@ export const cartItemBody = z
     diet: z.string().optional(),
     exclude_allergens: z.array(z.string()).optional(),
     max_total: z.number().int().positive().optional(),
+    max_eta_minutes: z.number().int().positive().max(1440).optional(),
+    reset: z.boolean().optional().meta({
+      description:
+        "Start a new order: clear the cart and its restrictions, then add this dish. " +
+        "Use only when the user explicitly asks for a new order, never to swap a dish. " +
+        "Profile restrictions are not affected.",
+    }),
   })
   .refine((body) => body.mode === "add" || body.quantity !== undefined, {
     message: "mode set needs a quantity",
@@ -54,16 +62,26 @@ export const cartItemBody = z
     message: "quantity 0 removes an item and needs mode set",
     path: ["quantity"],
   })
+  .refine((body) => !body.reset || body.quantity !== 0, {
+    message: "reset starts a new order with a dish, so quantity cannot be 0",
+    path: ["quantity"],
+  })
   // A check rather than .max() so the limit is read when a request arrives.
   .refine((body) => (body.quantity ?? 1) <= maxItemQuantity(), {
     message: "quantity is above the limit for one dish",
     path: ["quantity"],
   })
-  // The first two refinements, as JSON Schema for OpenAPI.
+  // The refinements about quantity, as JSON Schema for OpenAPI.
   .meta({
     if: { required: ["mode"], properties: { mode: { const: "set" } } },
     then: { required: ["quantity"] },
     else: { properties: { quantity: { minimum: 1 } } },
+    allOf: [
+      {
+        if: { required: ["reset"], properties: { reset: { const: true } } },
+        then: { properties: { quantity: { minimum: 1 } } },
+      },
+    ],
   })
   .transform((body) => ({ ...body, quantity: body.quantity ?? 1 }));
 

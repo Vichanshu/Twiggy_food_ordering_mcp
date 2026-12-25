@@ -9,10 +9,10 @@ The problem statement is the primary source of truth. Update this as issues land
 | Eight tools on `/mcp`, Streamable HTTP, per-user bearer token | 2, 11 | Connection tests (2); tool names tested (23) |
 | Keep dataset ids | 3 | `prisma/database.test.ts` seed verification |
 | M1 sign up, log in, profile, per-user tokens | 3, 5 | `app/api/auth/auth.test.ts` |
-| M1 every cart and order belongs to one user | 3, 8, 9 | `prisma/database.test.ts`; API tests planned (8, 9) |
+| M1 every cart and order belongs to one user | 3, 8, 9 | `prisma/database.test.ts`, `app/api/cart/cart.test.ts`; order tests planned (9) |
 | M2 search filters and ETA | 4, 7 | `lib/rules/rules.test.ts`, `app/api/restaurants/route.test.ts` |
 | M2 order lifecycle PLACED to DELIVERED | 10 | Planned (10) |
-| M2 closed restaurants take no orders (`is_open: false`) | 4, 8, 9 | `lib/rules/rules.test.ts`; API tests planned (8, 9) |
+| M2 closed restaurants take no orders (`is_open: false`) | 4, 8, 9 | `lib/rules/rules.test.ts`, `app/api/cart/cart.test.ts`; order tests planned (9) |
 | M3 typed schemas, works in a real client | 11, 23 | Schema tests (23); client check planned (11) |
 | M3 no order without a valid, unexpired confirmation id | 9, 11 | Planned (24) |
 | M4 multi-turn, one clarifying question, preview and "yes" | 13, 14 | Planned (18) |

@@ -91,6 +91,7 @@ erDiagram
     int max_total "explicit order limit"
     diet diet "stricter diet for this order"
     allergen_list excluded_allergens
+    int max_eta_minutes "optional delivery limit"
   }
   cart_items {
     text cart_id PK, FK

@@ -188,7 +188,8 @@ export const endpoints: Endpoint[] = [
     body: orders.cartItemBody,
     response: orders.cartResponse,
     mock: "cart",
-    errors: [INPUT, AUTH, "not_found", "diet_conflict", "allergen_conflict", "restaurant_closed", "different_city", "different_restaurant", "budget_exceeded"],
+    errors: [INPUT, AUTH, "forbidden", "not_found", "diet_conflict", "allergen_conflict", "restaurant_closed", "different_city",
+      "different_restaurant", "budget_exceeded"],
   },
 
   {

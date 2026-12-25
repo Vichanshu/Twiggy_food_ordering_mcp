@@ -2738,6 +2738,18 @@
                         }
                       ]
                     },
+                    "max_eta_minutes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "diet": {
                       "anyOf": [
                         {
@@ -2777,6 +2789,7 @@
                     "total",
                     "eta_minutes",
                     "max_total",
+                    "max_eta_minutes",
                     "diet",
                     "excluded_allergens"
                   ],
@@ -2893,6 +2906,15 @@
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "max_eta_minutes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1440
+                  },
+                  "reset": {
+                    "description": "Start a new order: clear the cart and its restrictions, then add this dish. Use only when the user explicitly asks for a new order, never to swap a dish. Profile restrictions are not affected.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -2920,7 +2942,28 @@
                       "minimum": 1
                     }
                   }
-                }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "required": [
+                        "reset"
+                      ],
+                      "properties": {
+                        "reset": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "quantity": {
+                          "minimum": 1
+                        }
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
@@ -3055,6 +3098,18 @@
                         }
                       ]
                     },
+                    "max_eta_minutes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "diet": {
                       "anyOf": [
                         {
@@ -3094,6 +3149,7 @@
                     "total",
                     "eta_minutes",
                     "max_total",
+                    "max_eta_minutes",
                     "diet",
                     "excluded_allergens"
                   ],
@@ -3114,6 +3170,33 @@
                       "type": "string",
                       "enum": [
                         "unauthorized"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "forbidden"
                       ]
                     },
                     "message": {
@@ -6393,6 +6476,18 @@
                                 }
                               ]
                             },
+                            "max_eta_minutes": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "diet": {
                               "anyOf": [
                                 {
@@ -6432,6 +6527,7 @@
                             "total",
                             "eta_minutes",
                             "max_total",
+                            "max_eta_minutes",
                             "diet",
                             "excluded_allergens"
                           ],

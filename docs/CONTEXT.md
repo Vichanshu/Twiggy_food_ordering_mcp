@@ -56,20 +56,23 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
 ## Current state (2026-12-25)
 
 - Issues 1, 2, 23, 3, 4 and 5 are merged (pull requests 27 to 32), and issue 6
-  (pull request 33).
+  (pull request 33). Issue 7 is merged (pull request 34).
 - The migration and seed are on the Neon development branch in `apps/web/.env`,
   so change the schema with a new migration only.
 - Route handlers use `apps/web/lib/api.ts` and `lib/auth/request.ts`. Genie
   tokens can be made and checked, but issuing them to a conversation is left to
   the agent issues (13, 14).
 - Issue 6 stays open until its token works on `/mcp` (issue 11).
-- Issue 7 (search, menu and dish APIs, `lib/catalog.ts`) is built on
-  `feat/7-search`, in review.
-- Decisions D15 to D19 override older issue texts.
+- Issue 8 (cart API, `lib/cart.ts`) is built on `feat/8-cart`, in review.
+- Issue 9 must refuse preview and placement while `cartProblem` (`lib/cart.ts`)
+  reports one: the cart can hold a conflicting dish or be too slow (D20).
+- The migration `20261225120000_cart_max_eta` is applied to the Neon development
+  branch, not to any production database.
+- Decisions D15 to D20 override older issue texts.
 
 ## Next
 
-Issue 8 (cart API with guardrails).
+Issue 9 (order preview, consent, confirmation and placement).
 
 ## Open questions
 
