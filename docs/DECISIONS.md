@@ -129,3 +129,13 @@ and one partial index in SQL, `snake_case` columns, one kept cart per user. MCP
 and evaluator tokens do not expire; sessions last 7 days, Genie tokens 15 minutes.
 **Why:** The database refuses cross-user and cross-restaurant records even if a
 service has a bug.
+
+## D17. Rule details (2026-12-25)
+**Decision:** Approved by the owner. A Jain dish must be `veg_type` veg and
+`jain_friendly`. Unknown diets and allergens, including `vegan`, are refused
+with `validation_error`. City aliases are those in `ARCHITECTURE.md`; nearby
+towns are not mapped.
+
+**Why:** The data cannot show that a dish is free of something it does not
+record, so guessing could harm someone. Requiring both Jain fields costs nothing
+(all Jain-friendly dishes are veg) and stays safe if the data changes.

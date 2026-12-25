@@ -45,8 +45,8 @@ Identity comes from the bearer token. Errors are `{code, message}`.
 
 ## Rules
 
-Diet, allergen, availability, opening-hour, budget and ETA rules are defined in
-issue 4. Dataset values are never invented: there are no fees, dish
+Diet, allergen, availability, opening-hour, budget and ETA rules are described in
+`ARCHITECTURE.md` and implemented in `apps/web/lib/rules/`. Dataset values are never invented: there are no fees, dish
 availability or addresses in the data.
 
 ## Orders
