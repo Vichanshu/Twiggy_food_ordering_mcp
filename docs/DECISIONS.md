@@ -230,3 +230,14 @@ them. The official client validates structured content even on errors.
 
 **Limit:** tool descriptions ask the client to get the user's approval, but the
 server cannot enforce that for an external client (D5).
+
+## D24. Both apps are deployed on Vercel (2026-12-26)
+**Decision:** Approved by the owner. Two projects in `sin1`, deployed from
+`main`; database migrations stay manual. The opening-hours check stays off.
+
+**Why:** Free, and it does not sleep the way a free always-on host does. One
+request may stream for up to 300 seconds, which suits MCP and chat replies.
+
+**Limits:** the order status stream (issue 16) can outlast that, so the browser
+must reconnect or poll. Rate limits are counted per instance. If start-up after
+idle is too slow, or streaming fails, move the Python service to Render.

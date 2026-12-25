@@ -1,0 +1,6 @@
+# Holds only tool settings. Vercel would read it instead of requirements.txt and
+# install nothing.
+pyproject.toml
+tests/
+.env*
+.venv/

@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version-file: apps/ai/.python-version
-      - run: pip install --require-hashes -r requirements.lock
+      - run: pip install --require-hashes -r requirements.txt
       - run: pip install --require-hashes -r requirements-dev.lock
       - run: ruff check .
       - run: ruff format --check .

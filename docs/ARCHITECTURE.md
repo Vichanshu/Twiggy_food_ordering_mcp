@@ -29,6 +29,30 @@ new connection points, such as the LangGraph saver, must do the same.
 | Pooled | `DATABASE_URL` | the web app at runtime |
 | Direct | `DIRECT_URL` | Prisma migrations, LangGraph |
 
+## Deployment
+
+Two Vercel projects from this repository, both in Singapore (`sin1`, next to the
+database). Merging to `main` deploys both. Migrations are run by hand.
+
+| Project root | Environment variables |
+|---|---|
+| `apps/web` | `DATABASE_URL` (pooled), `AI_SERVICE_URL`, `INTERNAL_SERVICE_KEY`, `ENFORCE_OPENING_HOURS=false` |
+| `apps/ai` | `WEB_BASE_URL`, `MCP_ALLOWED_HOSTS`, `MCP_ALLOWED_ORIGINS` (the last two are JSON lists) |
+
+- `AI_SERVICE_URL` is read when the web app is built: redeploy it after changing.
+- `MCP_ALLOWED_HOSTS` names the Python project's own host.
+- `apps/ai/.vercelignore` hides `pyproject.toml`. It holds only tool settings,
+  and Vercel would read it instead of `requirements.txt` and install nothing.
+- The Python service gets no database address until the agent needs one.
+
+To set up a database, put its `DATABASE_URL` and `DIRECT_URL` in
+`apps/web/.env.neon-production` (ignored by Git), then in `apps/web`, after
+checking the host:
+
+```bash
+(set -a; . ./.env.neon-production; set +a; npm run db:deploy && npm run db:seed)
+```
+
 ## Health
 
 The web app's `/api/health` returns `{"status": "ok"}` and checks nothing else.

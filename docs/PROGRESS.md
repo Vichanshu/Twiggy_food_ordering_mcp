@@ -182,3 +182,10 @@ MCP Inspector and a real client are still to be tried by hand.
 The owner confirmed the tools work in MCP Inspector. In VS Code Copilot (Agent
 mode) the owner searched, added to the cart, previewed, confirmed, placed and
 tracked an order against the local apps.
+
+## Issue 12: deployment setup (2026-12-26)
+
+`requirements.lock` is renamed to `requirements.txt`, both apps have a
+`vercel.json` for `sin1`, and `apps/ai/.vercelignore` hides `pyproject.toml`.
+Vercel's manifest reader finds 0 packages with that file visible and all 67
+pinned ones without it. Nothing is deployed yet.
