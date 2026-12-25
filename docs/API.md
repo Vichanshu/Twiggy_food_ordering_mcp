@@ -189,7 +189,7 @@ Who the cookie or token belongs to. `channel` is `session`, `mcp` or `genie`.
 
 ### `POST /api/auth/tokens`
 
-Create a token for connecting an MCP client. No body.
+Create a token for connecting an MCP client. No body. Until issue 11, `/mcp` does not accept it yet; it works on the REST endpoints only.
 
 The token belongs to the signed-in user, taken from the session cookie; the request cannot name a user. A bearer token cannot create tokens, so neither an MCP client nor the Genie agent can mint more.
 

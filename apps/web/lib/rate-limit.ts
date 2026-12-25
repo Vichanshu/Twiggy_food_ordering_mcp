@@ -1,18 +1,16 @@
 import { apiError } from "@/lib/api";
 
 // Counts are kept in memory, so each server instance counts on its own.
+const MAX_COUNTERS = 10_000;
 const windows = new Map<string, { count: number; resetAt: number }>();
 
 /** Counts this attempt and refuses it once `limit` is passed. */
 export function rateLimit(key: string, limit: number, windowMinutes: number) {
   const now = Date.now();
-  // Drop finished windows now and then, so the map cannot grow for ever.
-  if (windows.size > 10_000) {
-    for (const [old, window] of windows) if (window.resetAt <= now) windows.delete(old);
-  }
-
   let window = windows.get(key);
   if (!window || window.resetAt <= now) {
+    // When full, forget the oldest counter so memory cannot grow without limit.
+    if (!window && windows.size >= MAX_COUNTERS) windows.delete(windows.keys().next().value!);
     window = { count: 0, resetAt: now + windowMinutes * 60_000 };
     windows.set(key, window);
   }

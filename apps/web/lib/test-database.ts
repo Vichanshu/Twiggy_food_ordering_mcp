@@ -31,7 +31,6 @@ export async function createTestDatabase(prepare?: (db: PrismaClient) => Promise
   target.pathname = `/${name}`;
   const url = target.href;
   const db = connect(url);
-  await prepare?.(db);
 
   const prisma = (...args: string[]) =>
     execFileSync("npx", ["prisma", ...args], {
@@ -39,12 +38,19 @@ export async function createTestDatabase(prepare?: (db: PrismaClient) => Promise
       env: { ...process.env, DIRECT_URL: url },
       encoding: "utf8",
     });
-  prisma("migrate", "deploy");
-
   async function drop() {
     await db.$disconnect();
     await server.$executeRawUnsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     await server.$disconnect();
+  }
+
+  // The caller has no `drop` yet, so a failed setup cleans up after itself.
+  try {
+    await prepare?.(db);
+    prisma("migrate", "deploy");
+  } catch (error) {
+    await drop();
+    throw error;
   }
 
   return { url, db, prisma, drop };

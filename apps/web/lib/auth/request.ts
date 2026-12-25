@@ -26,8 +26,11 @@ function readCookie(request: Request): string | null {
  */
 export function requireSameOrigin(request: Request) {
   const origin = request.headers.get("origin");
-  const host = request.headers.get("host");
-  if (origin && URL.canParse(origin) && new URL(origin).host === host) return;
+  // A proxy that ends TLS says which scheme the browser used.
+  const scheme =
+    request.headers.get("x-forwarded-proto")?.split(",")[0].trim() ??
+    new URL(request.url).protocol.slice(0, -1);
+  if (origin === `${scheme}://${request.headers.get("host")}`) return;
   throw apiError("forbidden", "Cross-origin request refused");
 }
 
@@ -36,6 +39,8 @@ const unauthorized = () => apiError("unauthorized", "Sign in or send a valid tok
 /** For endpoints that only a signed-in browser may use. */
 export async function requireSession(request: Request): Promise<Identity> {
   if (request.method !== "GET") requireSameOrigin(request);
+  // A bearer request is never rescued by a cookie sent along with it.
+  if (request.headers.has("authorization")) throw unauthorized();
   const token = readCookie(request);
   const identity = token && (await findIdentity(getDb(), token, ["session"]));
   if (!identity) throw unauthorized();

@@ -5,11 +5,10 @@ The problem statement is the primary source of truth. Update this as issues land
 
 | Requirement | Issues | Test |
 |---|---|---|
-| Auth and profile, per-user tokens | 5 | Route tests for rejected tokens, channels, origin, rate limits and user isolation |
 | `POST /api/eval/token` creates a fresh user; returns `{"token"}` usable on `/mcp` | 6, 11 | Contract tests exist; public-interface suite planned (24) |
 | Eight tools on `/mcp`, Streamable HTTP, per-user bearer token | 2, 11 | Connection tests (2); tool names tested (23) |
 | Keep dataset ids | 3 | `prisma/database.test.ts` seed verification |
-| M1 sign up, log in, profile | 3, 5 | Planned (5) |
+| M1 sign up, log in, profile, per-user tokens | 3, 5 | `app/api/auth/auth.test.ts` |
 | M1 every cart and order belongs to one user | 3, 8, 9 | `prisma/database.test.ts`; API tests planned (8, 9) |
 | M2 search filters and ETA | 4, 7 | Planned (4, 7) |
 | M2 order lifecycle PLACED to DELIVERED | 10 | Planned (10) |

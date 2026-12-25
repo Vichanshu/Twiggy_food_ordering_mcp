@@ -11,7 +11,7 @@ export function apiError(code: ErrorCode, message: string): Response {
  * response, so handlers read from top to bottom.
  */
 export function route(handler: (request: Request) => Promise<Response>) {
-  return async (request: Request): Promise<Response> => {
+  const answer = async (request: Request): Promise<Response> => {
     try {
       return await handler(request);
     } catch (error) {
@@ -21,6 +21,12 @@ export function route(handler: (request: Request) => Promise<Response>) {
       console.error(`${request.method} ${new URL(request.url).pathname}: ${name} ${code ?? ""}`);
       return apiError("internal_error", "Something went wrong");
     }
+  };
+  return async (request: Request): Promise<Response> => {
+    const response = await answer(request);
+    // Answers belong to one user, so no browser or proxy may keep them.
+    response.headers.set("Cache-Control", "no-store");
+    return response;
   };
 }
 

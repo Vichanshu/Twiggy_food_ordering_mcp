@@ -60,7 +60,8 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
   so change the schema with a new migration only.
 - Issue 5 (authentication and profiles) is built on `feat/5-auth`, in
   review. Route handlers use `apps/web/lib/api.ts` and
-  `lib/auth/request.ts`.
+  `lib/auth/request.ts`. Genie tokens can be made and checked, but issuing them
+  to a conversation is left to the agent issues (13, 14).
 - Decisions D15 to D18 override older issue texts.
 
 ## Next

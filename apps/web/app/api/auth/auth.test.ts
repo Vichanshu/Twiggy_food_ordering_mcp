@@ -98,6 +98,7 @@ describe.skipIf(!testServerUrl)("authentication and profiles", () => {
   describe("signup and login", () => {
     test("stores only a hash of the password and of the session token", async () => {
       const { id, cookie, response } = await account({ allergens: ["Peanuts", "milk"] });
+      expect(response.headers.get("cache-control")).toBe("no-store");
       expect(response.headers.get("set-cookie")).toMatch(
         /^session=tw_[\w-]{43}; Path=\/; Max-Age=604800; HttpOnly; Secure; SameSite=Lax$/,
       );
@@ -236,6 +237,15 @@ describe.skipIf(!testServerUrl)("authentication and profiles", () => {
       }
     });
 
+    test("a bearer header is refused on browser-only endpoints, even with a cookie", async () => {
+      const { cookie } = await account();
+      const bearer = await mcpToken(cookie);
+      for (const handler of [createToken, revokeTokens, logout]) {
+        expect((await call(handler, "POST", { bearer, cookie })).status).toBe(401);
+      }
+      expect((await call(me, "GET", { cookie })).status).toBe(200);
+    });
+
     test("bearer tokens cannot use browser-only endpoints", async () => {
       const { id, cookie } = await account();
       for (const bearer of [await mcpToken(cookie), (await genieToken(id)).token]) {
@@ -249,6 +259,18 @@ describe.skipIf(!testServerUrl)("authentication and profiles", () => {
   });
 
   describe("origin checks", () => {
+    test("the scheme must match too, as the proxy reports it", async () => {
+      const { cookie } = await account();
+      const other = await call(createToken, "POST", { cookie, origin: "https://localhost:3000" });
+      expect(other.status).toBe(403);
+      const headers = { host: "shop.example", origin: "https://shop.example", cookie };
+      const behindProxy = new Request("http://internal/api", {
+        method: "POST",
+        headers: { ...headers, "x-forwarded-proto": "https" },
+      });
+      expect((await createToken(behindProxy)).status).toBe(201);
+    });
+
     test.each([null, "http://evil.example", "null"])("origin %s is refused", async (origin) => {
       const { email, cookie } = await account();
       const attempts = [
