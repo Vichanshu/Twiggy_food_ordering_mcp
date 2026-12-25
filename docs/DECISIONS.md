@@ -151,3 +151,12 @@ unless new ones are sent.
 schema and contracts were already agreed and tokens must be stored as hashes.
 Revisit if social login, password reset, email verification or two-factor login
 is needed.
+
+## D19. Search and menu behaviour (2026-12-25)
+**Decision:** Approved by the owner. As listed in `API.md` under "Restaurants and
+dishes": only the profile's city is served (422 for searching another, 404 for
+its restaurants and dishes), unsafe dishes are hidden and counted, closed
+restaurants are visible only when asked for, and the budget filters are per dish.
+
+**Why:** An empty list for another city would read as "no food there", and the
+data has no basis for a total before quantities are chosen.
