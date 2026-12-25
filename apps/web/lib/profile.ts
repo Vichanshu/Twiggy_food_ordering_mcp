@@ -1,4 +1,4 @@
-// Reading and changing a profile.
+// Reading, checking and changing a profile.
 import type { z } from "zod";
 import type { Profile } from "@/generated/prisma/client";
 import { apiError } from "@/lib/api";
@@ -21,9 +21,14 @@ export function profileView(profile: Profile) {
   return { address, lat, lng, city, diet, allergens, budget, version };
 }
 
-function valueOf<T>(result: Normalised<T>): T {
+/** The normalised value, or the request is refused. */
+export function requireValue<T>(result: Normalised<T>): T {
   if (!result.ok) throw apiError(result.error.code, result.error.message);
   return result.value;
+}
+
+export function checkBudget(budget: number) {
+  if (budget > MAX_BUDGET) throw apiError("validation_error", "budget: too large");
 }
 
 /**
@@ -35,13 +40,11 @@ export async function updateProfile(userId: string, patch: z.output<typeof profi
   if ((lat === undefined) !== (lng === undefined)) {
     throw apiError("validation_error", "Send lat and lng together");
   }
-  if (budget !== undefined && budget > MAX_BUDGET) {
-    throw apiError("validation_error", "budget: too large");
-  }
-  const city = patch.city === undefined ? undefined : valueOf(normaliseCity(patch.city));
-  const diet = patch.diet === undefined ? undefined : valueOf(normaliseDiet(patch.diet));
+  if (budget !== undefined) checkBudget(budget);
+  const city = patch.city === undefined ? undefined : requireValue(normaliseCity(patch.city));
+  const diet = patch.diet === undefined ? undefined : requireValue(normaliseDiet(patch.diet));
   const allergens =
-    patch.allergens === undefined ? undefined : valueOf(normaliseAllergens(patch.allergens));
+    patch.allergens === undefined ? undefined : requireValue(normaliseAllergens(patch.allergens));
 
   return getDb().$transaction(async (tx) => {
     // Raising the version first locks the row, so two changes cannot interleave.

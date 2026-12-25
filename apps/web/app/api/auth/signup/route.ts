@@ -4,6 +4,7 @@ import { requireSameOrigin, sessionCookie } from "@/lib/auth/request";
 import { newToken } from "@/lib/auth/tokens";
 import { signupBody } from "@/lib/contracts/auth";
 import { getDb } from "@/lib/db";
+import { requireValue } from "@/lib/profile";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { normaliseAllergens, normaliseCity, normaliseDiet } from "@/lib/rules/normalise";
 
@@ -12,12 +13,9 @@ export const POST = route(async (request) => {
   rateLimit(`signup:${clientIp(request)}`, 10, 60);
   const body = await readBody(request, signupBody);
 
-  const city = normaliseCity(body.city);
-  if (!city.ok) return apiError(city.error.code, city.error.message);
-  const diet = normaliseDiet(body.diet);
-  if (!diet.ok) return apiError(diet.error.code, diet.error.message);
-  const allergens = normaliseAllergens(body.allergens);
-  if (!allergens.ok) return apiError(allergens.error.code, allergens.error.message);
+  const city = requireValue(normaliseCity(body.city));
+  const diet = requireValue(normaliseDiet(body.diet));
+  const allergens = requireValue(normaliseAllergens(body.allergens));
 
   const session = newToken("session");
   const email = body.email.toLowerCase();
@@ -30,7 +28,7 @@ export const POST = route(async (request) => {
         name: body.name,
         password_hash: passwordHash,
         profile: {
-          create: { city: city.value, diet: diet.value, allergens: allergens.value },
+          create: { city, diet, allergens },
         },
         auth_tokens: { create: session.row },
       },

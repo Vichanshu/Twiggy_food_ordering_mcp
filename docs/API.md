@@ -3,7 +3,7 @@
 The input and output of every endpoint and MCP tool.
 
 **Status:** these are the agreed shapes. Of the REST endpoints, only health,
-`/api/auth/*` and `/api/profile` are built. `/mcp` has only the `ping` test tool.
+`/api/auth/*`, `/api/profile` and `/api/eval/token` are built. `/mcp` has only the `ping` test tool.
 
 | What | Source |
 |---|---|
@@ -278,7 +278,7 @@ Same shape as `GET /api/profile`.
 
 ### `POST /api/eval/token`
 
-For the evaluator, as in the brief: create a fresh user with this profile and return a token that works on `/mcp`. The body may be sent as is, or wrapped as `{"profile": {...}}`. Aliases and capital letters are normalised by the server, and unknown words are refused.
+For the evaluator, as in the brief: create a fresh user with this profile and return a token that works on `/mcp` (from issue 11; until then on the REST endpoints only). No cookie or `Origin` header is needed. Limited to 300 calls per address in 10 minutes. The body may be sent as is, or wrapped as `{"profile": {...}}`. Aliases and capital letters are normalised by the server, and unknown words are refused.
 
 **Auth:** public. **Success:** 200. **Errors:** `validation_error`, `rate_limited`.
 
