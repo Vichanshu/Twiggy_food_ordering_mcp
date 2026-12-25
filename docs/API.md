@@ -5,7 +5,7 @@ The input and output of every endpoint and MCP tool.
 **Status:** these are the agreed shapes. Of the REST endpoints, only health,
 `/api/auth/*`, `/api/profile`, `/api/eval/token`, `/api/restaurants*`,
 `/api/dishes/{id}`, `/api/cart*`, `/api/orders*` (except `/events`)
-and `/api/internal/orders/*` are built. `/mcp` has only the `ping` test tool.
+and `/api/internal/orders/*` are built. `/mcp` has all eight tools.
 
 | What | Source |
 |---|---|
@@ -1382,9 +1382,9 @@ arguments are refused.
 | `track_order` | `GET /api/orders/{id}` | `order_id` | order |
 | `cancel_order` | `POST /api/orders/{id}/cancel` | `order_id` | order |
 
-**For issue 11:** the MCP SDK silently ignores arguments it does not know, so a
-misspelled `exclude_allergens` would be dropped. Each tool must validate the raw
-arguments with its model in `schemas.py` before calling the API.
+- A successful result carries the REST response as `structuredContent`, matching the tool's output schema.
+- A failed one has `isError` and the `{code, message}` JSON as text, with no `structuredContent`: MCP clients check that against the output schema even for errors.
+- Nothing is retried. If `place_order` or `cancel_order` gets no answer within 30 seconds the error says the outcome is unknown.
 
 [`contracts/cases.json`](../contracts/cases.json) lists valid and invalid inputs
 that both the zod and Pydantic schemas are tested against.

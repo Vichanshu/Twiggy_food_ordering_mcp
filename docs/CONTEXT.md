@@ -69,15 +69,18 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
 - Issue 9 (preview, consent, approval and placement) is merged (pull request
   36). Nothing creates approval questions or Genie tokens yet (issues 13 and 14).
   `INTERNAL_SERVICE_KEY` must be set for the internal endpoints.
-- Issue 10 (status simulation, history, tracking, cancellation) is built on
-  `feat/10-order-status`, in review. Live updates are issue 16.
+- Issue 10 (status simulation, history, tracking, cancellation) is merged (pull
+  request 37). Live updates are issue 16.
+- Issue 11 (the eight MCP tools, per-user tokens) is built on
+  `feat/11-mcp-tools`, in review. It also completes issue 6. Still to try by
+  hand: MCP Inspector and VS Code Copilot.
 - Required of issues 13 and 14: get the user's actual approval before calling
   `approve` or placing an order (D21), and before cancelling one (D22).
-- Decisions D15 to D22 override older issue texts.
+- Decisions D15 to D23 override older issue texts.
 
 ## Next
 
-Issue 11 (MCP server with authentication and eight tools).
+Issue 12 (first deployment).
 
 ## Open questions
 

@@ -217,3 +217,16 @@ no recorded approval, so Genie must get the user's explicit approval before it
 calls it.
 
 **Note:** changing `ORDER_STATUS_SECONDS` changes the status of existing orders.
+
+## D23. How the MCP server runs tools (2026-12-26)
+**Decision:** Approved by the owner. `TwiggyMCP` overrides FastMCP's
+`list_tools` and `call_tool` and works from the models in `schemas.py`. Errors
+are JSON text without structured content. A web app that cannot be reached is a
+server error, not an invalid token.
+
+**Why:** FastMCP's own tool functions silently drop unknown arguments, so a
+misspelled `exclude_allergens` would be ignored, and it has no option to refuse
+them. The official client validates structured content even on errors.
+
+**Limit:** tool descriptions ask the client to get the user's approval, but the
+server cannot enforce that for an external client (D5).

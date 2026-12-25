@@ -168,3 +168,11 @@ A new order reports `PLACED`; later statuses, tracking and cancelling are issue
 The status is a sped-up simulation worked out from the time since placing
 (`lib/rules/order-status.ts`); `ORDER_STATUS_SECONDS` changes the times. No
 contract, schema or dependency changes.
+
+## Issue 11: MCP server (2026-12-26)
+
+The eight tools on `/mcp`, each calling one REST endpoint with the caller's own
+token; `ping` and `MCP_SPIKE_TOKEN` are removed. Tested with the MCP SDK client
+against both apps and a local database, directly and through the web rewrite,
+starting from evaluator tokens. No contract, schema or dependency changes.
+MCP Inspector and a real client are still to be tried by hand.

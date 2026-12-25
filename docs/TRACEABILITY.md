@@ -5,15 +5,15 @@ The problem statement is the primary source of truth. Update this as issues land
 
 | Requirement | Issues | Test |
 |---|---|---|
-| `POST /api/eval/token` creates a fresh user; returns `{"token"}` usable on `/mcp` | 6, 11 | `app/api/eval/token/route.test.ts`; `/mcp` and public-interface suite planned (11, 24) |
-| Eight tools on `/mcp`, Streamable HTTP, per-user bearer token | 2, 11 | Connection tests (2); tool names tested (23) |
+| `POST /api/eval/token` creates a fresh user; returns `{"token"}` usable on `/mcp` | 6, 11 | `app/api/eval/token/route.test.ts`, `apps/ai/tests/test_mcp.py`; public-interface suite planned (24) |
+| Eight tools on `/mcp`, Streamable HTTP, per-user bearer token | 2, 11 | `apps/ai/tests/test_mcp.py`; tool names tested (23) |
 | Keep dataset ids | 3 | `prisma/database.test.ts` seed verification |
 | M1 sign up, log in, profile, per-user tokens | 3, 5 | `app/api/auth/auth.test.ts` |
 | M1 every cart and order belongs to one user | 3, 8, 9 | `prisma/database.test.ts`, `app/api/cart/cart.test.ts`, `app/api/orders/orders.test.ts` |
 | M2 search filters and ETA | 4, 7 | `lib/rules/rules.test.ts`, `app/api/restaurants/route.test.ts` |
-| M2 order lifecycle PLACED to DELIVERED | 10 | Planned (10) |
+| M2 order lifecycle PLACED to DELIVERED | 10 | `lib/rules/order-status.test.ts`, `app/api/orders/tracking.test.ts` |
 | M2 closed restaurants take no orders (`is_open: false`) | 4, 8, 9 | `lib/rules/rules.test.ts`, `app/api/cart/cart.test.ts`, `app/api/orders/orders.test.ts` |
-| M3 typed schemas, works in a real client | 11, 23 | Schema tests (23); client check planned (11) |
+| M3 typed schemas, works in a real client | 11, 23 | Schema tests (23), `apps/ai/tests/test_mcp.py`; client check by hand (11) |
 | M3 no order without a valid, unexpired confirmation id | 9, 11 | `app/api/orders/orders.test.ts`; public-interface suite planned (24) |
 | M4 multi-turn, one clarifying question, preview and "yes" | 13, 14 | Planned (18) |
 | M5 allergen, diet, above 2,000, injected text | 4, 8, 9, 14 | Rules in `lib/rules/rules.test.ts`; rest planned (24, 18) |

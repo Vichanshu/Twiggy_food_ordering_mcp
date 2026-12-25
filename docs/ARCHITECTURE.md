@@ -42,7 +42,15 @@ Clients call `/mcp` on the web app, which rewrites to the Python service
 answers with JSON. It requires a bearer token and checks `Host` and `Origin`
 against `MCP_ALLOWED_HOSTS` and `MCP_ALLOWED_ORIGINS`.
 
-Until issue 11 there is one tool, `ping`, and one token, `MCP_SPIKE_TOKEN`.
+Every request's token is checked with `GET /api/auth/me`, so revoking one works
+at once, and each tool calls one REST endpoint with that token
+(`apps/ai/app/mcp/`). The server holds no rules of its own.
+
+| Part | File |
+|---|---|
+| Sign-in, tool list and tool calls | `server.py` |
+| REST calls and error shape | `web_api.py` |
+| Tool inputs and outputs | `schemas.py` |
 
 ## Authentication
 

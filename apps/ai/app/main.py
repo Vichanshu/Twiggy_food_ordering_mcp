@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated
 
+import httpx
 from fastapi import APIRouter, Depends, FastAPI, Response
 from fastapi.responses import JSONResponse
 
@@ -36,13 +37,15 @@ async def refuse_mcp_stream() -> Response:
     return Response(status_code=405, headers={"Allow": "POST, DELETE"})
 
 
-def create_app(settings: Settings) -> FastAPI:
-    mcp_server = create_mcp_server(settings)
+def create_app(settings: Settings, transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
+    # Tests pass a transport that answers in place of the web app.
+    web = httpx.AsyncClient(base_url=settings.web_base_url, timeout=30, transport=transport)
+    mcp_server = create_mcp_server(settings, web)
     mcp_app = mcp_server.streamable_http_app()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        async with mcp_server.session_manager.run():
+        async with web, mcp_server.session_manager.run():
             yield
 
     app = FastAPI(title="Twiggy AI service", lifespan=lifespan)
