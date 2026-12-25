@@ -129,3 +129,13 @@ Not done until issue 11: `/mcp` does not accept the token yet.
 The endpoint is public, so every call adds rows. It is limited to 300 calls per
 address in 10 minutes, counted per server instance, which slows a flood but does
 not stop one. Nothing deletes old test users.
+
+## Issue 7: restaurant search and menus (2026-12-25)
+
+`GET /api/restaurants`, `/api/restaurants/{id}/menu` and `/api/dishes/{id}`.
+The city's restaurants are loaded and filtered in code (`lib/catalog.ts`) with
+the same safety rules as ordering. Descriptions are never read from the
+database. No contract, schema or dependency changes.
+
+Tested on the real dataset, including every city, diet and single allergen.
+`max_eta_minutes` and delivery times assume the fixed speed of D9.

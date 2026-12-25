@@ -53,6 +53,17 @@ export function isOpenNow(restaurant: Restaurant, now = new Date()): boolean {
   return !openingHoursEnforced() || isWithinHours(restaurant.open_hours, now);
 }
 
+/** Whether the dish is unsafe for this person, wherever and whenever it is sold. */
+export function safetyProblem(dish: Dish, eater: Eater): ErrorCode | null {
+  const diets = eater.orderDiet ? [eater.diet, eater.orderDiet] : [eater.diet];
+  if (!diets.every((diet) => dietAllows(diet, dish))) return "diet_conflict";
+
+  const avoided = [...eater.allergens, ...(eater.excludedAllergens ?? [])];
+  if (dish.allergens.some((allergen) => avoided.includes(allergen))) return "allergen_conflict";
+
+  return null;
+}
+
 /** The first rule the dish breaks for this person, or null if it may be ordered. */
 export function dishProblem(
   dish: Dish,
@@ -62,14 +73,7 @@ export function dishProblem(
 ): ErrorCode | null {
   if (restaurant.city !== eater.city) return "different_city";
   if (!isOpenNow(restaurant, now)) return "restaurant_closed";
-
-  const diets = eater.orderDiet ? [eater.diet, eater.orderDiet] : [eater.diet];
-  if (!diets.every((diet) => dietAllows(diet, dish))) return "diet_conflict";
-
-  const avoided = [...eater.allergens, ...(eater.excludedAllergens ?? [])];
-  if (dish.allergens.some((allergen) => avoided.includes(allergen))) return "allergen_conflict";
-
-  return null;
+  return safetyProblem(dish, eater);
 }
 
 /** For hard limits (max_price, max_total, maximum ETA). No limit allows anything. */

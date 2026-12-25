@@ -96,3 +96,7 @@ export async function updateProfile(userId: string, patch: z.output<typeof profi
     return profile;
   });
 }
+
+export function findProfile(userId: string): Promise<Profile> {
+  return getDb().profile.findUniqueOrThrow({ where: { user_id: userId } });
+}

@@ -3,7 +3,8 @@
 The input and output of every endpoint and MCP tool.
 
 **Status:** these are the agreed shapes. Of the REST endpoints, only health,
-`/api/auth/*`, `/api/profile` and `/api/eval/token` are built. `/mcp` has only the `ping` test tool.
+`/api/auth/*`, `/api/profile`, `/api/eval/token`, `/api/restaurants*` and
+`/api/dishes/{id}` are built. `/mcp` has only the `ping` test tool.
 
 | What | Source |
 |---|---|
@@ -320,6 +321,15 @@ not enforced by default, so `open_now` equals `is_open`. In carts and
 orders, `dish_id`, `name`, `veg_type` and `allergens` come from the dish,
 `unit_price` is its price (stored as a snapshot in orders), and `quantity`,
 `line_total`, `total` and `eta_minutes` are computed.
+
+**Rules for all three**
+- Only the profile's city is served. Searching another city is a 422; a restaurant or dish elsewhere is a 404.
+- A dish that breaks the diet or has an allergen is left out of lists, and is a 404 by id.
+- A closed restaurant is left out of search unless `open_only=false`. Its menu and dishes are shown, with `open_now: false`.
+- `hidden_unsafe_dishes` counts dishes that passed the other filters but were unsafe.
+- `max_price` and `max_total` each limit the price of one dish; the cart checks the real total. The profile budget filters nothing.
+- `query` ignores case and matches part of a name. A match on the restaurant's name keeps all its dishes.
+- A restaurant's `eta_minutes` is that of its fastest listed dish, or of its fastest dish if none are listed.
 
 ### `GET /api/restaurants`
 
