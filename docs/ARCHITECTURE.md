@@ -54,3 +54,39 @@ schemas are in `apps/web/lib/contracts` (REST) and `apps/ai/app/mcp/schemas.py`
 
 [`DATABASE.md`](DATABASE.md) has the ER diagram, constraints and safety rules.
 Prisma owns the `public` schema; LangGraph owns `langgraph`.
+
+## Rules
+
+Pure functions in `apps/web/lib/rules/`, with no database access. Every API must
+apply them; neither a client nor a model can skip them.
+
+| Area | Rule |
+|---|---|
+| Diet | `veg`: `veg_type` veg. `jain`: veg **and** `jain_friendly`. `eggetarian`: veg or egg. `nonveg`: all |
+| Order diet | A dish must pass the profile diet and the one asked for this order |
+| Allergens | Profile allergens plus this order's exclusions; nothing is ever removed |
+| City | The restaurant must be in the user's city |
+| Availability | `is_open: false` never takes orders. Opening hours (IST, may pass midnight) count only when `ENFORCE_OPENING_HOURS=true` |
+| Money | `max_price` and `max_total` are hard limits. The profile budget only warns. Consent is needed strictly above 2,000 rupees |
+| ETA | `ceil(longest prep_minutes + haversine km / 20 * 60)`; saved coordinates, else the mean of the city's restaurants. A maximum ETA is a hard limit |
+
+### Words people use
+`normalise.ts` maps them to dataset values, ignoring capitals, spaces, hyphens
+and underscores.
+
+- Diets: `vegetarian`, `non-veg`, `non vegetarian`.
+- Allergens: `milk`, `lactose` (dairy); `wheat` (gluten); `soya`; `groundnut`
+  (peanut); `prawn`, `shrimp`, `crab` (shellfish); `nuts` (peanut and tree nut);
+  plurals.
+- Cities: `Bangalore`, `Bombay`, `Madras`, `Poona`, `New Delhi`.
+
+### Unknown diets and allergens
+An unknown word, such as `sesame`, `fish` or `vegan`, returns `validation_error`
+with a message naming it. A list with one unknown allergen fails as a whole.
+
+The Genie agent (issues 13 and 14) must handle this as follows:
+- Explain it plainly, for example: "Our catalogue does not currently classify
+  sesame as an allergen. Please verify the ingredients with the restaurant before
+  ordering, as we cannot guarantee that the dish is sesame-free."
+- Never drop the allergy and continue, never claim a dish is safe, and never
+  place the order while safety cannot be established.

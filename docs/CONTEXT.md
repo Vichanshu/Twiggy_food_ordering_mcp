@@ -53,27 +53,18 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
 | `docs/DECISIONS.md` | Why things are the way they are |
 | GitHub issues 1 to 26 (`Vichanshu/Twiggy_food_ordering_mcp`) | Tasks, acceptance criteria, dependencies |
 
-## Current state (2026-12-24)
+## Current state (2026-12-25)
 
-- Issue 1 is merged into `main` (pull request 27) and closed.
-- Issue 2 is merged into `main` (pull request 28).
-- Issue 23 (contracts) is merged (pull request 29).
-- Issue 3 is built on `feat/3-database-schema`, not committed, awaiting the
-  owner's review. The migration and seed are applied to the Neon development
-  branch in `apps/web/.env`, so change the schema with a new migration only.
-- Decisions D15 and D16 override older issue texts.
-- Coding principles are in `AGENTS.md`; follow them for all code.
-- Local `.env` files hold the connection strings and are not tracked.
+- Issues 1, 2, 23 and 3 are merged (pull requests 27 to 30).
+- The migration and seed are on the Neon development branch in `apps/web/.env`,
+  so change the schema with a new migration only.
+- Issue 4 (core rules in `apps/web/lib/rules/`) is built on `feat/4-core-rules`,
+  in review.
+- Decisions D15 to D17 override older issue texts.
 
 ## Next
 
-Issue numbers are not the working order (23 to 26 were added later). Work one at
-a time in this order, each on a new branch from `origin/main`:
-
-2, 23, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 18, 19, 20, then
-16, 26, 17, 21, 22, 25.
-
-Issue 24 (regression tests) runs alongside 5 to 11 and closes after 11.
+Issue 5 (authentication and profiles), then 6.
 
 ## Open questions
 

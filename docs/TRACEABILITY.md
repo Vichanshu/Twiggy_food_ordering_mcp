@@ -12,11 +12,11 @@ The problem statement is the primary source of truth. Update this as issues land
 | M1 every cart and order belongs to one user | 3, 8, 9 | `prisma/database.test.ts`; API tests planned (8, 9) |
 | M2 search filters and ETA | 4, 7 | Planned (4, 7) |
 | M2 order lifecycle PLACED to DELIVERED | 10 | Planned (10) |
-| M2 closed restaurants take no orders (`is_open: false`) | 4, 8, 9 | Planned |
+| M2 closed restaurants take no orders (`is_open: false`) | 4, 8, 9 | `lib/rules/rules.test.ts`; API tests planned (8, 9) |
 | M3 typed schemas, works in a real client | 11, 23 | Schema tests (23); client check planned (11) |
 | M3 no order without a valid, unexpired confirmation id | 9, 11 | Planned (24) |
 | M4 multi-turn, one clarifying question, preview and "yes" | 13, 14 | Planned (18) |
-| M5 allergen, diet, above 2,000, injected text | 4, 8, 9, 14 | Planned (24, 18) |
+| M5 allergen, diet, above 2,000, injected text | 4, 8, 9, 14 | Rules in `lib/rules/rules.test.ts`; rest planned (24, 18) |
 | M6 at least 25 intents with success, violations, tool calls, latency, cost | 18 | All 40 planned |
 | G1 streaming and tool trace | 15 | Planned |
 | G2 preference memory | 17 | Planned |

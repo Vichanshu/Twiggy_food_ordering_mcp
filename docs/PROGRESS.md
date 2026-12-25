@@ -89,3 +89,10 @@ Data notes:
   guardrails are unchanged; the evaluation will report it.
 - The dataset README gives `add_to_cart` with D0001 (a Bengaluru dish) as an
   example but does not say which city the test user has.
+
+## Issue 4: core rules (2026-12-25)
+
+`apps/web/lib/rules/` (`normalise.ts`, `dish-rules.ts`, `eta.ts`) with tests,
+including a check of the real dataset and intents. New setting
+`ENFORCE_OPENING_HOURS`, off by default. No API, schema or contract changes; no
+API uses the rules yet (issues 5 to 9).
