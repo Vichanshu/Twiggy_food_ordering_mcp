@@ -41,17 +41,25 @@ function verify(table: string, source: { id: string }[], stored: { id: string }[
   }
 }
 
-/** Loads the dataset. Safe to run again: existing rows are left alone, then checked. */
+/**
+ * Loads the dataset. Safe to run again: existing rows are left alone, then checked.
+ * A failed check rolls back, so a run never leaves a half-seeded catalogue.
+ */
 export async function seed(db: PrismaClient) {
   const { restaurants, dishes } = readDataset();
 
-  await db.$transaction([
-    db.restaurant.createMany({ data: restaurants, skipDuplicates: true }),
-    db.dish.createMany({ data: dishes, skipDuplicates: true }),
-  ]);
+  await db.$transaction(
+    async (tx) => {
+      await tx.restaurant.createMany({ data: restaurants, skipDuplicates: true });
+      await tx.dish.createMany({ data: dishes, skipDuplicates: true });
 
-  verify("restaurants", restaurants, await db.restaurant.findMany());
-  verify("dishes", dishes, await db.dish.findMany());
+      verify("restaurants", restaurants, await tx.restaurant.findMany());
+      verify("dishes", dishes, await tx.dish.findMany());
+    },
+    // The defaults (2s to start, 5s to finish) are too short for a remote
+    // database, especially one that has to wake up first.
+    { maxWait: 30_000, timeout: 60_000 },
+  );
 
   const perRestaurant = await db.dish.groupBy({ by: ["restaurant_id"], _count: true });
   const counts = perRestaurant.map((group) => group._count);

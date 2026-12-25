@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { PrismaPg } from "@prisma/adapter-pg";
+import "dotenv/config";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { PrismaClient } from "@/generated/prisma/client";
 import { seed } from "./seed-data";
@@ -116,6 +117,19 @@ describe.skipIf(!serverUrl)("database", () => {
       dishes: 3000,
       dishesPerRestaurant: { min: 25, max: 25 },
     });
+  }, 60_000);
+
+  test("a failed verification leaves the database as it was", async () => {
+    const price = (await db.dish.findUniqueOrThrow({ where: { id: "D0001" } })).price;
+    await db.dish.update({ where: { id: "D0001" }, data: { price: price + 1 } });
+    await db.dish.delete({ where: { id: "D3000" } });
+
+    await expect(seed(db)).rejects.toThrow("D0001 differs");
+    // The missing dish was not left behind by the failed run.
+    expect(await db.dish.findUnique({ where: { id: "D3000" } })).toBeNull();
+
+    await db.dish.update({ where: { id: "D0001" }, data: { price } });
+    await seed(db);
   }, 60_000);
 
   test("an evaluator user needs no email, password, name or address", async () => {

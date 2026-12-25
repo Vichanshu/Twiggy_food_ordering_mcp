@@ -109,14 +109,19 @@ could not tell an old Confirm button from a new one. All other checks stay, and
 the MCP `place_order` input is unchanged.
 
 ## D15. Choices for evaluator compatibility (2026-12-25)
-Approved by the owner. These override the issue texts where they differ.
+**Decision:** Approved by the owner; these override the issue texts where they
+differ.
 - Opening hours are stored but not enforced by default; `is_open` decides.
-  Enforcement stays a setting (issue 4). Hidden tests may run at any hour.
+  Enforcement stays a setting (issue 4).
 - Signup asks for `city` and `diet`. `/api/eval/token` is unchanged.
 - `add_to_cart` adds 1 when `quantity` is left out; `set` still needs a number.
 - Dishes from another city are still refused. City aliases are normalised
   (issues 4 and 6).
 - The profile budget is a preference that warns. `max_total` is a hard limit.
+
+**Why:** The automated evaluator must not fail on rules the problem statement
+does not ask for. Hidden tests may run at any hour, and every profile needs a city
+and diet.
 
 ## D16. Database design (2026-12-25)
 **Decision:** As in `DATABASE.md`: composite foreign keys for ownership, checks
