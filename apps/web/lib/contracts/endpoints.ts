@@ -2,7 +2,7 @@ import { z } from "zod";
 import * as auth from "./auth";
 import * as catalog from "./catalog";
 import * as chat from "./chat";
-import { type ErrorCode, pageQuery } from "./common";
+import type { ErrorCode } from "./common";
 import * as orders from "./orders";
 
 export type Endpoint = {
@@ -25,7 +25,6 @@ export type Endpoint = {
 };
 
 const okResponse = z.strictObject({ status: z.literal("ok") });
-const orderPageQuery = z.strictObject(pageQuery);
 const INPUT: ErrorCode = "validation_error";
 const AUTH: ErrorCode = "unauthorized";
 
@@ -222,7 +221,7 @@ export const endpoints: Endpoint[] = [
     summary: "List past orders",
     auth: "user",
     status: 200,
-    query: orderPageQuery,
+    query: orders.orderPageQuery,
     response: orders.orderListResponse,
     mock: "order-list",
     errors: [INPUT, AUTH],

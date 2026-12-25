@@ -66,17 +66,18 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
 - Issue 8 (cart API) is merged (pull request 35). The migration
   `20261225120000_cart_max_eta` is applied to the Neon development branch, not
   to any production database.
-- Issue 9 (preview, consent, approval and placement, `lib/orders.ts`) is built on
-  `feat/9-orders`, in review. Nothing creates approval questions or Genie tokens
-  yet (issues 13 and 14). `INTERNAL_SERVICE_KEY` must be set for the internal
-  endpoints.
+- Issue 9 (preview, consent, approval and placement) is merged (pull request
+  36). Nothing creates approval questions or Genie tokens yet (issues 13 and 14).
+  `INTERNAL_SERVICE_KEY` must be set for the internal endpoints.
+- Issue 10 (status simulation, history, tracking, cancellation) is built on
+  `feat/10-order-status`, in review. Live updates are issue 16.
 - Required of issues 13 and 14: get the user's actual approval before calling
-  `approve` or placing an order (D21).
-- Decisions D15 to D21 override older issue texts.
+  `approve` or placing an order (D21), and before cancelling one (D22).
+- Decisions D15 to D22 override older issue texts.
 
 ## Next
 
-Issue 10 (order lifecycle, simulator, tracking and cancellation).
+Issue 11 (MCP server with authentication and eight tools).
 
 ## Open questions
 
