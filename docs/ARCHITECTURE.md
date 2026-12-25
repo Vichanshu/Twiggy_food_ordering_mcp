@@ -49,3 +49,8 @@ Until issue 11 there is one tool, `ping`, and one token, `MCP_SPIKE_TOKEN`.
 [`API.md`](API.md) lists the input and output of every endpoint and tool. The
 schemas are in `apps/web/lib/contracts` (REST) and `apps/ai/app/mcp/schemas.py`
 (MCP), with shared example responses in `contracts/mocks`.
+
+## Database
+
+[`DATABASE.md`](DATABASE.md) has the ER diagram, constraints and safety rules.
+Prisma owns the `public` schema; LangGraph owns `langgraph`.

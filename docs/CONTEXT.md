@@ -57,8 +57,11 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
 
 - Issue 1 is merged into `main` (pull request 27) and closed.
 - Issue 2 is merged into `main` (pull request 28).
-- Issue 23 (contracts) is in pull request 29, with review fixes pushed. The
-  owner has not approved merging it yet.
+- Issue 23 (contracts) is merged (pull request 29).
+- Issue 3 is built on `feat/3-database-schema`, not committed, awaiting the
+  owner's review. The migration and seed are applied to the Neon development
+  branch in `apps/web/.env`, so change the schema with a new migration only.
+- Decisions D15 and D16 override older issue texts.
 - Coding principles are in `AGENTS.md`; follow them for all code.
 - Local `.env` files hold the connection strings and are not tracked.
 
@@ -74,6 +77,5 @@ Issue 24 (regression tests) runs alongside 5 to 11 and closes after 11.
 
 ## Open questions
 
-- Deployed value of the opening-hours setting.
-- Whether the profile budget should be a soft default, as planned.
+- Which city the evaluator's test user has when it adds D0001.
 - How organisers score the intents that conflict with the data.

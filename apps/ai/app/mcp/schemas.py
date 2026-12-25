@@ -88,7 +88,7 @@ class GetMenuInput(Input):
 class AddToCartInput(Input):
     dish_id: str = Field(min_length=1)
     # The upper limit is configurable and enforced by the REST API.
-    quantity: int = Field(ge=0)
+    quantity: int = Field(1, ge=0)
     mode: Literal["add", "set"] = "add"
     diet: str | None = None
     exclude_allergens: list[str] | None = None
@@ -97,7 +97,9 @@ class AddToCartInput(Input):
     _no_null = field_validator("diet", "exclude_allergens", "max_total", mode="before")(refuse_null)
 
     @model_validator(mode="after")
-    def zero_only_when_setting(self) -> "AddToCartInput":
+    def quantity_fits_the_mode(self) -> "AddToCartInput":
+        if self.mode == "set" and "quantity" not in self.model_fields_set:
+            raise ValueError("mode set needs a quantity")
         if self.quantity == 0 and self.mode == "add":
             raise ValueError("quantity 0 removes an item and needs mode set")
         return self

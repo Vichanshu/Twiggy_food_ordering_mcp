@@ -95,6 +95,8 @@ Create an account. Sets the session cookie.
 | `email` | string | yes | Email address |
 | `password` | string | yes | 8 to 128 characters |
 | `name` | string | yes | 1 to 80 characters |
+| `city` | string | yes | A city in the data, or an alias |
+| `diet` | string | yes | `veg`, `jain`, `eggetarian`, `nonveg` or an alias |
 
 Example request body:
 
@@ -102,7 +104,9 @@ Example request body:
 {
   "email": "asha@example.com",
   "password": "a-long-password",
-  "name": "Asha"
+  "name": "Asha",
+  "city": "Bengaluru",
+  "diet": "veg"
 }
 ```
 
@@ -291,7 +295,8 @@ Same shape as `POST /api/auth/tokens`.
 | Restaurant | `id`, `name`, `city`, `cuisine`, `rating`, `price_band`, `open_hours`, `is_open` | `open_now`, `eta_minutes`; in search also `dishes`, `matching_dish_count` | `description`, `lat`, `lng` |
 | Dish | `id`, `restaurant_id`, `name`, `veg_type`, `jain_friendly`, `spice_level`, `allergens`, `price`, `prep_minutes`, `rating` | `eta_minutes` | none |
 
-`is_open` is the data's flag; `open_now` also applies opening hours. In carts and
+`is_open` is the data's flag and decides availability. `open_hours` is shown but
+not enforced by default, so `open_now` equals `is_open`. In carts and
 orders, `dish_id`, `name`, `veg_type` and `allergens` come from the dish,
 `unit_price` is its price (stored as a snapshot in orders), and `quantity`,
 `line_total`, `total` and `eta_minutes` are computed.
@@ -523,8 +528,8 @@ Add, change or remove an item. Returns the whole cart. A cart holds one restaura
 
 | `mode` | `quantity` means | Example with 2 in the cart |
 |---|---|---|
-| `add` (default) | how many more to put in, at least 1 | `quantity: 3` gives 5 |
-| `set` | the new total; 0 removes the item | `quantity: 3` gives 3 |
+| `add` (default) | how many more to put in, at least 1; 1 if left out | `quantity: 3` gives 5 |
+| `set` | the new total, required; 0 removes the item | `quantity: 3` gives 3 |
 
 Neither is safe to retry blindly. `add` would add again, and `set` could overwrite a newer change made by another client. After a lost response, read the cart first.
 
@@ -537,7 +542,7 @@ The limit for one dish is `MAX_ITEM_QUANTITY`, 100 by default. It applies to the
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `dish_id` | string | yes |  |
-| `quantity` | integer | yes | 0 up to the limit. See `mode` |
+| `quantity` | integer | no | Default 1 when adding; needed with `set`. See `mode` |
 | `mode` | string | no | `add` (default) or `set` |
 | `diet` | string | no | Stricter diet for this order |
 | `exclude_allergens` | string[] | no | Extra exclusions for this order |
@@ -1293,7 +1298,7 @@ arguments are refused.
 |---|---|---|---|
 | `search_restaurants` | `GET /api/restaurants` | `city?, cuisine?, query?, diet?, exclude_allergens?, max_price?, max_total?, min_rating?, max_eta_minutes?, min_spice_level?, open_only?, page?, limit?, sort_by?, sort_order?` | search result |
 | `get_menu` | `GET /api/restaurants/{id}/menu` | `restaurant_id, diet?, exclude_allergens?, max_price?` | menu |
-| `add_to_cart` | `POST /api/cart/items` | `dish_id, quantity, mode?, diet?, exclude_allergens?, max_total?` | cart |
+| `add_to_cart` | `POST /api/cart/items` | `dish_id, quantity?, mode?, diet?, exclude_allergens?, max_total?` | cart |
 | `view_cart` | `GET /api/cart` | none | cart |
 | `preview_order` | `POST /api/orders/preview` | `max_total?, exclude_allergens?, acknowledged_total?, cart_version?` | preview |
 | `place_order` | `POST /api/orders` | `confirmation_id` | order |

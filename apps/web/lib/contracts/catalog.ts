@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { allergen, id, pageInfo, pageQuery, rupees, VEG_TYPES } from "./common";
+import { allergen, id, pageInfo, pageQuery, rupees, VEG_TYPES } from "./common.ts";
 
 export const dish = z.strictObject({
   id,

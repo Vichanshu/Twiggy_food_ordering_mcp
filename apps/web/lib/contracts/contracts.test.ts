@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { evalTokenBody, profilePatchBody } from "./auth";
+import { evalTokenBody, profilePatchBody, signupBody } from "./auth";
 import { dish, restaurant, searchQuery } from "./catalog";
 import { chatBody, chatEvent } from "./chat";
 import { errorResponse } from "./common";
@@ -158,6 +158,18 @@ describe("safety of the order flow", () => {
 });
 
 describe("request rules", () => {
+  test("signup needs a city and diet, the evaluator needs no account fields", () => {
+    const account = { email: "a@example.com", password: "long-enough", name: "A" };
+    expect(signupBody.safeParse(account).success).toBe(false);
+    expect(signupBody.safeParse({ ...account, city: "Pune", diet: "veg" }).success).toBe(true);
+    expect(evalTokenBody.safeParse({ diet: "veg", city: "Pune", ...account }).success).toBe(false);
+  });
+
+  test("a left-out quantity adds one, and set keeps needing a number", () => {
+    expect(cartItemBody.parse({ dish_id: "D0001" })).toMatchObject({ mode: "add", quantity: 1 });
+    expect(cartItemBody.safeParse({ dish_id: "D0001", mode: "set" }).success).toBe(false);
+  });
+
   test("only confirmation_used carries an order_id, and always does", () => {
     const error = (code: string, order_id?: string) =>
       errorResponse.safeParse({ code, message: "m", ...(order_id && { order_id }) }).success;

@@ -34,31 +34,38 @@ export const cartResponse = z.strictObject({
 export const cartItemBody = z
   .strictObject({
     dish_id: id,
-    // add: how many more to put in. set: the new total quantity, where 0 removes.
+    // add: how many more to put in, 1 if left out. set: the new total, where 0 removes.
     quantity: z
       .number()
       .int()
       .min(0)
-      .meta({ description: "At most MAX_ITEM_QUANTITY, 100 by default" }),
+      .optional()
+      .meta({ description: "Default 1 when adding. At most MAX_ITEM_QUANTITY, 100 by default" }),
     mode: z.enum(["add", "set"]).default("add"),
     diet: z.string().optional(),
     exclude_allergens: z.array(z.string()).optional(),
     max_total: z.number().int().positive().optional(),
   })
-  .refine((body) => body.mode === "set" || body.quantity > 0, {
+  .refine((body) => body.mode === "add" || body.quantity !== undefined, {
+    message: "mode set needs a quantity",
+    path: ["quantity"],
+  })
+  .refine((body) => body.mode === "set" || body.quantity !== 0, {
     message: "quantity 0 removes an item and needs mode set",
     path: ["quantity"],
   })
   // A check rather than .max() so the limit is read when a request arrives.
-  .refine((body) => body.quantity <= maxItemQuantity(), {
+  .refine((body) => (body.quantity ?? 1) <= maxItemQuantity(), {
     message: "quantity is above the limit for one dish",
     path: ["quantity"],
   })
-  // The first refinement, as JSON Schema for OpenAPI.
+  // The first two refinements, as JSON Schema for OpenAPI.
   .meta({
-    if: { not: { required: ["mode"], properties: { mode: { const: "set" } } } },
-    then: { properties: { quantity: { minimum: 1 } } },
-  });
+    if: { required: ["mode"], properties: { mode: { const: "set" } } },
+    then: { required: ["quantity"] },
+    else: { properties: { quantity: { minimum: 1 } } },
+  })
+  .transform((body) => ({ ...body, quantity: body.quantity ?? 1 }));
 
 export const previewBody = z
   .strictObject({
