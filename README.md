@@ -3,7 +3,8 @@
 Order food from any AI assistant over MCP. This repository holds the commerce
 API, the MCP server and the Genie web agent.
 
-**Status:** foundation and an MCP connection test. See `docs/PROGRESS.md`.
+**Status:** the REST API and the MCP server are built; the Genie web agent and
+most of the interface are not. See `docs/PROGRESS.md`.
 
 ## Layout
 
@@ -47,19 +48,39 @@ also reports `"database": "ok"` once its connection string works.
 ## API reference
 
 [`docs/API.md`](docs/API.md) shows the input and output of every endpoint and
-MCP tool. Most of them are not implemented yet.
+MCP tool, and marks what is not built yet.
 
-## Try the MCP endpoint
+## Use the MCP server
 
-Set `MCP_SPIKE_TOKEN` in `apps/ai/.env` (`openssl rand -hex 32`), run both apps,
-and point a client at `http://localhost:3000/mcp` with the header
-`Authorization: Bearer <token>`. There is one test tool, `ping`.
+Eight tools at `/mcp`: `search_restaurants`, `get_menu`, `add_to_cart`,
+`view_cart`, `preview_order`, `place_order`, `track_order` and `cancel_order`.
+
+Run both apps (see Setup), with `WEB_BASE_URL` in `apps/ai/.env` set to the web
+app's address. Then get a token for a new test user:
 
 ```bash
-npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http --header "Authorization: Bearer YOUR_TOKEN" --method tools/list
+curl -s -X POST http://localhost:3000/api/eval/token -H "Content-Type: application/json" -d '{"diet":"veg","allergens":["peanut"],"city":"Pune","budget":500}'
 ```
 
-In VS Code, put this in `.vscode/mcp.json`; it asks for the token:
+The answer is `{"token":"..."}`. A signed-up user can instead create one with
+`POST /api/auth/tokens` (see `docs/API.md`). A token is a password: keep it out
+of files and chat messages.
+
+### MCP Inspector
+
+```bash
+npx @modelcontextprotocol/inspector
+```
+
+In the page it opens: choose **Streamable HTTP**, enter
+`http://localhost:3000/mcp`, add the header `Authorization` with the value
+`Bearer YOUR_TOKEN`, and press **Connect**. Under **Tools**, press
+**List Tools**, then run `search_restaurants`, `add_to_cart`, `preview_order`
+and `place_order` (with the `confirmation_id` from the preview).
+
+### VS Code Copilot
+
+Put this in `.vscode/mcp.json` in the folder you have open:
 
 ```json
 {
@@ -73,6 +94,14 @@ In VS Code, put this in `.vscode/mcp.json`; it asks for the token:
   }
 }
 ```
+
+Run **MCP: List Servers** from the command palette, start `twiggy` and paste the
+token. Then open Copilot Chat in **Agent** mode and ask, for example, "Using
+twiggy, find a cheap vegetarian dish and add two to my cart", then "Preview the
+order". Confirm only after checking the items and total.
+
+The server cannot prove that a person agreed inside another application: keep
+tool approval prompts on for `place_order` and `cancel_order`.
 
 ## Database
 
