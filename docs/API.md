@@ -1384,7 +1384,7 @@ arguments are refused.
 
 - A successful result carries the REST response as `structuredContent`, matching the tool's output schema.
 - A failed one has `isError` and the `{code, message}` JSON as text, with no `structuredContent`: MCP clients check that against the output schema even for errors.
-- Nothing is retried. If `place_order` or `cancel_order` gets no answer within 30 seconds the error says the outcome is unknown.
+- Nothing is retried. Each call has one 30 second deadline. If `place_order` or `cancel_order` gets no answer in time, a server error or a reply that does not match the contract, the error says the outcome is unknown.
 
 [`contracts/cases.json`](../contracts/cases.json) lists valid and invalid inputs
 that both the zod and Pydantic schemas are tested against.

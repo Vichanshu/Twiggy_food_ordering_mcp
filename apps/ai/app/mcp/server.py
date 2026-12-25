@@ -20,7 +20,7 @@ from pydantic import AnyHttpUrl, BaseModel, ValidationError
 
 from app.config import Settings
 from app.mcp import schemas
-from app.mcp.web_api import ApiError, bearer, call_endpoint
+from app.mcp.web_api import ApiError, bearer, call_endpoint, no_usable_reply
 
 logger = logging.getLogger(__name__)
 
@@ -176,8 +176,14 @@ class TwiggyMCP(FastMCP):
         if access is None:
             raise ApiError("unauthorized", "Send a valid token")
         result = await call_endpoint(self.web, access.token, name, checked)
-        # Passes on only what the contract names, never an extra field.
-        spec.output.model_validate(result)
+        # Passes on only what the contract names, never an extra field. Strict,
+        # so what is checked has exactly the types that are passed on.
+        try:
+            spec.output.model_validate_json(json.dumps(result), strict=True)
+        except ValidationError:
+            # The error itself would quote the reply.
+            logger.error("%s: the reply does not match the contract", name)
+            raise no_usable_reply(name, "Twiggy sent an unusable reply.") from None
         return result
 
 

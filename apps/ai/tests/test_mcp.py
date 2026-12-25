@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -10,7 +11,7 @@ from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
 
 from app.config import Settings
 from app.main import create_app
-from app.mcp import schemas
+from app.mcp import schemas, web_api
 
 MOCKS = Path(__file__).parents[3] / "contracts" / "mocks"
 TOOL_NAMES = [
@@ -229,6 +230,45 @@ def test_a_lost_reply_is_not_retried(client: TestClient, web: FakeWeb, tool: str
     assert error["code"] == "internal_error"
     assert "may have been" in error["message"]
     assert len(web.requests) == 1
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        httpx.Response(201, json={**mock("order"), "total": "915"}),
+        httpx.Response(201, json={"id": "ord_01"}),
+        httpx.Response(409, json={"error": "no"}),
+        httpx.Response(409, json=5),
+        httpx.Response(500, json={"code": "internal_error", "message": "Something went wrong"}),
+        httpx.Response(502, text="Bad gateway"),
+    ],
+)
+@pytest.mark.parametrize("tool", ["place_order", "cancel_order"])
+def test_an_unusable_reply_to_an_order_change_says_the_outcome_is_unknown(
+    client: TestClient, web: FakeWeb, tool: str, reply: httpx.Response
+) -> None:
+    web.reply = lambda _: reply
+    arguments = {"confirmation_id": "c"} if tool == "place_order" else {"order_id": "o"}
+    error = failure(call(client, tool, arguments))
+    assert error["code"] == "internal_error"
+    assert "may have been" in error["message"]
+    assert len(web.requests) == 1
+
+
+def test_the_deadline_covers_the_whole_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def never_finishes(_: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(60)
+        return httpx.Response(200)
+
+    async def place() -> None:
+        transport = httpx.MockTransport(never_finishes)
+        async with httpx.AsyncClient(base_url="http://web", transport=transport) as web:
+            arguments = schemas.PlaceOrderInput(confirmation_id="c")
+            await web_api.call_endpoint(web, "token", "place_order", arguments)
+
+    monkeypatch.setattr(web_api, "DEADLINE_SECONDS", 0.01)
+    with pytest.raises(web_api.ApiError, match="may have been"):
+        asyncio.run(place())
 
 
 def test_an_unexpected_field_is_never_passed_on(

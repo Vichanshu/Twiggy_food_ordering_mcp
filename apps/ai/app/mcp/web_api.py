@@ -1,5 +1,6 @@
 """Calls to the web app's REST API, always with the MCP caller's own token."""
 
+import asyncio
 import logging
 from typing import Any
 from urllib.parse import quote
@@ -10,6 +11,9 @@ from pydantic import BaseModel
 from app.mcp import schemas
 
 logger = logging.getLogger(__name__)
+
+# The whole call. The client's own timeout restarts on every network step.
+DEADLINE_SECONDS = 30.0
 
 # Tools that change an order. After a lost reply the outcome is unknown.
 UNSURE_AFTER_NO_REPLY = {
@@ -27,6 +31,12 @@ class ApiError(Exception):
         self.body = {"code": code, "message": message}
         if order_id:
             self.body["order_id"] = order_id
+
+
+def no_usable_reply(tool: str, problem: str) -> ApiError:
+    """The request was sent, so for an order change the outcome is unknown."""
+    advice = UNSURE_AFTER_NO_REPLY.get(tool, "Try again later.")
+    return ApiError("internal_error", f"{problem} {advice}")
 
 
 def bearer(token: str) -> dict[str, str]:
@@ -48,20 +58,22 @@ async def call_endpoint(
         path = path.replace("{id}", quote(value, safe=""))
 
     try:
-        if method == "get":
-            response = await web.get(path, params=data, headers=bearer(token))
-        else:
-            body = None if tool == "cancel_order" else data
-            response = await web.post(path, json=body, headers=bearer(token))
+        async with asyncio.timeout(DEADLINE_SECONDS):
+            if method == "get":
+                response = await web.get(path, params=data, headers=bearer(token))
+            else:
+                body = None if tool == "cancel_order" else data
+                response = await web.post(path, json=body, headers=bearer(token))
         result: dict[str, Any] = response.json()
-    except (httpx.HTTPError, ValueError) as error:
+    except (TimeoutError, httpx.HTTPError, ValueError) as error:
         logger.error("%s: no answer from the web app (%s)", tool, type(error).__name__)
-        message = UNSURE_AFTER_NO_REPLY.get(tool, "Try again later.")
-        raise ApiError("internal_error", f"Twiggy did not answer. {message}") from None
+        raise no_usable_reply(tool, "Twiggy did not answer.") from None
 
     if response.is_success:
         return result
-    if "code" not in result or "message" not in result:
+    # Only a clear refusal says that nothing changed. A server error does not.
+    refused = response.status_code < 500 and isinstance(result, dict)
+    if not refused or "code" not in result or "message" not in result:
         logger.error("%s: unexpected %s from the web app", tool, response.status_code)
-        raise ApiError("internal_error", "Something went wrong")
+        raise no_usable_reply(tool, "Something went wrong.")
     raise ApiError(result["code"], result["message"], result.get("order_id"))
