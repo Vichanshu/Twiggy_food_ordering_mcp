@@ -176,3 +176,9 @@ token; `ping` and `MCP_SPIKE_TOKEN` are removed. Tested with the MCP SDK client
 against both apps and a local database, directly and through the web rewrite,
 starting from evaluator tokens. No contract, schema or dependency changes.
 MCP Inspector and a real client are still to be tried by hand.
+
+### Client check by hand (2026-12-26)
+
+The owner confirmed the tools work in MCP Inspector. In VS Code Copilot (Agent
+mode) the owner searched, added to the cart, previewed, confirmed, placed and
+tracked an order against the local apps.

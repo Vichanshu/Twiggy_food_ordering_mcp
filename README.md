@@ -100,6 +100,15 @@ token. Then open Copilot Chat in **Agent** mode and ask, for example, "Using
 twiggy, find a cheap vegetarian dish and add two to my cart", then "Preview the
 order". Confirm only after checking the items and total.
 
+If it does not work:
+
+- **No server listed:** VS Code reads `.vscode/mcp.json` only from the folder
+  you have open.
+- **Stuck on `initialize`:** the token was refused. VS Code remembers the first
+  one you paste; change the input `id` (and `${input:...}`) to be asked again.
+- **"No Twiggy tools available":** with many tools selected, VS Code may leave
+  some out. In the chat's tools picker, tick only `twiggy` while testing.
+
 The server cannot prove that a person agreed inside another application: keep
 tool approval prompts on for `place_order` and `cancel_order`.
 

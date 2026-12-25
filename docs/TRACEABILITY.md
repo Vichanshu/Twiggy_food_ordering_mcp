@@ -13,7 +13,7 @@ The problem statement is the primary source of truth. Update this as issues land
 | M2 search filters and ETA | 4, 7 | `lib/rules/rules.test.ts`, `app/api/restaurants/route.test.ts` |
 | M2 order lifecycle PLACED to DELIVERED | 10 | `lib/rules/order-status.test.ts`, `app/api/orders/tracking.test.ts` |
 | M2 closed restaurants take no orders (`is_open: false`) | 4, 8, 9 | `lib/rules/rules.test.ts`, `app/api/cart/cart.test.ts`, `app/api/orders/orders.test.ts` |
-| M3 typed schemas, works in a real client | 11, 23 | Schema tests (23), `apps/ai/tests/test_mcp.py`; client check by hand (11) |
+| M3 typed schemas, works in a real client | 11, 23 | Schema tests (23), `apps/ai/tests/test_mcp.py`; MCP Inspector and VS Code Copilot checked by hand |
 | M3 no order without a valid, unexpired confirmation id | 9, 11 | `app/api/orders/orders.test.ts`; public-interface suite planned (24) |
 | M4 multi-turn, one clarifying question, preview and "yes" | 13, 14 | Planned (18) |
 | M5 allergen, diet, above 2,000, injected text | 4, 8, 9, 14 | Rules in `lib/rules/rules.test.ts`; rest planned (24, 18) |

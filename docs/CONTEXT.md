@@ -71,9 +71,8 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
   `INTERNAL_SERVICE_KEY` must be set for the internal endpoints.
 - Issue 10 (status simulation, history, tracking, cancellation) is merged (pull
   request 37). Live updates are issue 16.
-- Issue 11 (the eight MCP tools, per-user tokens) is built on
-  `feat/11-mcp-tools`, in review. It also completes issue 6. Still to try by
-  hand: MCP Inspector and VS Code Copilot.
+- Issue 11 (the eight MCP tools, per-user tokens) is merged (pull request 38)
+  and checked by hand in MCP Inspector and VS Code Copilot. Issue 6 is closed.
 - Required of issues 13 and 14: get the user's actual approval before calling
   `approve` or placing an order (D21), and before cancelling one (D22).
 - Decisions D15 to D23 override older issue texts.
