@@ -39,8 +39,6 @@ MAX_MODEL_TURNS = 8
 RECURSION_LIMIT = 25
 # Only the latest messages from the user, with their replies, are sent in full.
 RECENT_TURNS = 6
-# Older messages of the user are still quoted, so what they asked for is not lost.
-OLDER_MESSAGES_QUOTED = 20
 # Waits before trying the model again when it says it is busy.
 RETRY_DELAYS = (2, 4, 8)
 MAX_PREFERENCES = 20
@@ -104,7 +102,7 @@ def messages_for_model(state: State) -> list[AnyMessage]:
     quoted = [group[0].text for group in older if isinstance(group[0], HumanMessage)]
     if quoted:
         system += "\n\nEarlier in this chat the user said:\n" + "\n".join(
-            f"- {text}" for text in quoted[-OLDER_MESSAGES_QUOTED:]
+            f"- {text}" for text in quoted
         )
     return [SystemMessage(system), *(message for group in recent for message in group)]
 
@@ -129,7 +127,7 @@ def unanswered_calls(messages: list[AnyMessage]) -> list[ToolMessage]:
 async def load_context(state: State, runtime: Runtime[RunContext]) -> State:
     """Read what is true now: the profile, the cart and the preferences."""
     context = runtime.context
-    cart, _ = await rules.call_tool(context.tools["view_cart"], {})
+    cart, cart_read = await rules.call_tool(context.tools["view_cart"], {})
     assert runtime.store is not None  # noqa: S101 - the graph is always built with a store
     remembered = await runtime.store.asearch(
         ("preferences", context.user_id), limit=MAX_PREFERENCES
@@ -144,7 +142,9 @@ async def load_context(state: State, runtime: Runtime[RunContext]) -> State:
     # The new message is last; an interrupted call can only be before it.
     *earlier, new_message = state["messages"]
     repairs = unanswered_calls(earlier)
-    result = State(context=json.dumps(facts), iterations=0, cart_unknown=False)
+    result = State(context=json.dumps(facts), iterations=0)
+    # An earlier write with a lost reply stays unresolved if the cart cannot be read.
+    result["cart_unknown"] = not cart_read and state.get("cart_unknown", False)
     if repairs:
         # A result has to follow its call, so the new message goes after them.
         moved = new_message.model_copy(update={"id": str(uuid.uuid4())})
@@ -214,6 +214,7 @@ def build_graph(
         for call in request.tool_calls:
             name = call["name"]
             budget = runtime.context.profile.get("budget")
+            before = limits
             arguments, limits = rules.checked_arguments(call, limits, user_messages, budget)
             write({"type": "tool_call", "id": call["id"], "name": name, "arguments": arguments})
 
@@ -235,6 +236,9 @@ def build_graph(
                     cart_unknown = True
                 elif name == "view_cart" and ok:
                     cart_unknown = False
+
+            if arguments.get("reset") and not ok:
+                limits = rules.limits_after_refused_reset(before, arguments)
 
             reply = rules.without_confirmation_id(reply)
             summary = rules.summarise(name, reply, ok)

@@ -106,8 +106,8 @@ Confirmation and placing an order are not in the graph yet (issue 14).
 - Saved per chat: messages and the limits the user stated (budget, diet,
   allergies, time). The limits are added to later calls; exclusions only add up.
 - Saved per user: preferences. The profile overrides them.
-- The model gets the last 6 turns in full, plus the text of up to 20 older
-  messages from the user.
+- The model gets the last 6 turns in full, plus the text of every older
+  message from the user.
 - At most 8 model turns per message. A busy model is retried after 2, 4 and 8
   seconds, and a call that timed out once more. Tool calls are never retried.
 - A Postgres advisory lock allows one reply at a time per chat, on any instance.
@@ -117,6 +117,13 @@ from `apps/ai`:
 
 ```bash
 python -m app.agent.memory
+```
+
+That creates them on the database in `apps/ai/.env`, which is `dev`. Production
+needs it once too, with its direct string given only to that command:
+
+```bash
+DIRECT_URL='<production direct string>' python -m app.agent.memory
 ```
 
 The deployed Python service needs `DIRECT_URL`, `INTERNAL_SERVICE_KEY` and

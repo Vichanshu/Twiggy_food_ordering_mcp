@@ -28,7 +28,7 @@ HIDDEN_FIELDS = {"preview_order": ("acknowledged_total", "cart_version")}
 
 # Limits the user states are kept for the whole chat and added to later calls.
 LIMIT_FIELDS = {
-    "search_restaurants": ("diet", "exclude_allergens", "max_eta_minutes"),
+    "search_restaurants": ("diet", "exclude_allergens", "max_total", "max_eta_minutes"),
     "get_menu": ("diet", "exclude_allergens"),
     "add_to_cart": ("diet", "exclude_allergens", "max_total", "max_eta_minutes"),
     "preview_order": ("exclude_allergens", "max_total"),
@@ -41,7 +41,7 @@ NEW_ORDER = re.compile(
     r"\b(start over|start again|start afresh|new order|(clear|empty|reset) (my |the )?cart)\b",
     re.IGNORECASE,
 )
-NEGATION = re.compile(r"\b(don'?t|do not|never)\b", re.IGNORECASE)
+NEGATION = re.compile(r"\b(not|don['’]?t|never)\b", re.IGNORECASE)
 
 
 def asks_for_new_order(message: str) -> bool:
@@ -83,6 +83,11 @@ def merge_limits(limits: dict[str, Any], arguments: dict[str, Any]) -> dict[str,
     if excluded:
         merged["exclude_allergens"] = sorted(excluded)
     return merged
+
+
+def limits_after_refused_reset(before: dict[str, Any], arguments: dict[str, Any]) -> dict[str, Any]:
+    """The old order stays, but a newly stated allergy is never dropped."""
+    return merge_limits(before, {"exclude_allergens": arguments.get("exclude_allergens")})
 
 
 def checked_arguments(

@@ -74,6 +74,7 @@ class FakeWeb:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, dict[str, Any]]] = []
         self.add_reply: tuple[int, dict[str, Any]] = (200, mock("cart"))
+        self.cart_broken = False
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
@@ -90,10 +91,15 @@ class FakeWeb:
             return httpx.Response(200, json=PROFILE)
 
         body = json.loads(request.content) if request.content else {}
-        self.calls.append((request.method, path, body or dict(request.url.params)))
+        query = request.url.params
+        # A repeated parameter, such as exclude_allergens, is kept as a list.
+        repeated = {k: v if len(v := query.get_list(k)) > 1 else v[0] for k in query}
+        self.calls.append((request.method, path, body or repeated))
         if path == "/api/cart/items":
             status, reply = self.add_reply
             return httpx.Response(status, json=reply)
+        if path == "/api/cart" and self.cart_broken:
+            return httpx.Response(500, json={})
         replies = {
             "/api/cart": "cart",
             "/api/orders/preview": "preview-ready",
@@ -237,6 +243,8 @@ def test_injected_instructions_cannot_place_or_consent(web: FakeWeb, model: Scri
         ("clear my cart and add a dosa", True),
         ("swap the paneer for something else", False),
         ("don't clear my cart", False),
+        ("add a dosa to this cart, not a new order", False),
+        ("don’t start over", False),
     ],
 )
 def test_reset_needs_the_users_words(
@@ -290,6 +298,55 @@ def test_the_profile_budget_is_not_made_a_limit(
 
     asyncio.run(run())
     assert ("max_total" in web.posted("/api/orders/preview")[0]) is kept
+
+
+def test_a_refused_reset_keeps_the_limits(web: FakeWeb, model: ScriptedModel) -> None:
+    model.script = [use("search_restaurants", exclude_allergens=["dairy"], max_total=300)]
+
+    async def run() -> None:
+        async with Harness(web, model).client() as client:
+            await say(client, "no dairy, under 300")
+            web.add_reply = (409, {"code": "allergen_conflict", "message": "no"})
+            model.script = [
+                use("add_to_cart", dish_id="D0001", reset=True, exclude_allergens=["soy"]),
+                AIMessage("Refused."),
+                use("search_restaurants"),
+            ]
+            await say(client, "start over, no soy")
+            await say(client, "search again")
+
+    asyncio.run(run())
+    searched = [body for _, path, body in web.calls if path == "/api/restaurants"][-1]
+    assert searched["exclude_allergens"] == ["dairy", "soy"]
+    assert searched["max_total"] == "300"
+
+
+def test_a_lost_cart_write_stays_blocked_until_the_cart_is_read(
+    web: FakeWeb, model: ScriptedModel
+) -> None:
+    async def run() -> None:
+        async with Harness(web, model).client() as client:
+            web.add_reply = (500, {})
+            model.script = [use("add_to_cart", dish_id="D0001")]
+            await say(client, "add a dosa")
+            web.cart_broken = True
+            web.add_reply = (200, mock("cart"))
+            model.script = [use("add_to_cart", dish_id="D0001")]
+            await say(client, "add it")
+
+    asyncio.run(run())
+    assert len(web.posted("/api/cart/items")) == 1
+
+
+def test_no_earlier_message_is_dropped(web: FakeWeb, model: ScriptedModel) -> None:
+    async def run() -> None:
+        async with Harness(web, model).client() as client:
+            await say(client, "no dairy please")
+            for number in range(30):
+                await say(client, f"tell me more {number}")
+
+    asyncio.run(run())
+    assert "- no dairy please" in model.seen[-1][0].text
 
 
 def test_each_message_gets_its_own_turn_limit(web: FakeWeb, model: ScriptedModel) -> None:
