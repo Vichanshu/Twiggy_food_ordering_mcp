@@ -16,8 +16,10 @@ ignore = []
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]
+# Opens results files and waits between retries.
+"evaluation/**" = ["ASYNC240"]
 
 [tool.mypy]
 strict = true
-packages = ["app", "tests"]
+packages = ["app", "tests", "evaluation"]
 plugins = ["pydantic.mypy"]
