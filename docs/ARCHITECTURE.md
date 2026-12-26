@@ -81,13 +81,14 @@ flowchart TD
     agent -->|has a reply, or hit 8 turns| respond
     tools["<b>tools</b><br/>Code checks each call, then runs it through MCP<br/>search, menu, cart, preview, tracking, remember"]
     tools -->|result| agent
+    tools -->|asks to allow non-veg or an allergen| respond
     respond["<b>respond</b><br/>Send the reply"]
     respond --> done([Done])
 ```
 
 | Node | What it does |
 |---|---|
-| `load_context` | Reads what is true right now, and repairs a tool call that an earlier request left unanswered |
+| `load_context` | Reads what is true right now, reads a yes to an earlier question, and repairs a tool call that an earlier request left unanswered |
 | `agent` | Sends the recent messages to the model. This is the only node that calls it |
 | `tools` | Removes anything the model may not send, adds the user's stated limits, runs the calls one at a time |
 | `respond` | Sends the final text to the web app |
@@ -106,10 +107,15 @@ Confirmation and placing an order are not in the graph yet (issue 14).
 - Saved per chat: messages and the limits the user stated (budget, diet,
   allergies, time). The limits are added to later calls; exclusions only add up.
 - Saved per user: preferences. The profile overrides them.
+- Non-veg for one chat (D27): the model calls `ask_to_allow_nonveg`, code asks a
+  fixed question, and only a clear yes in the very next message records it.
+- Allergens for one chat (D28) work the same way. The question names exactly the
+  allergens being allowed, and code labels the dishes in replies that hold them.
 - The model gets the last 6 turns in full, plus the text of every older
   message from the user.
 - At most 8 model turns per message. A busy model is retried after 2, 4 and 8
-  seconds, and a call that timed out once more. Tool calls are never retried.
+  seconds. A call that times out (20 s) or meets a server error is asked twice
+  more. Tool calls are never retried.
 - A Postgres advisory lock allows one reply at a time per chat, on any instance.
 
 LangGraph's tables live in the `langgraph` schema. Create them once per database,

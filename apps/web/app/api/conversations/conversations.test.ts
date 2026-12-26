@@ -1,9 +1,14 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { POST as signup } from "@/app/api/auth/signup/route";
+import { POST as addToCart } from "@/app/api/cart/items/route";
 import { POST as chat } from "@/app/api/chat/route";
 import { GET as getConversation } from "@/app/api/conversations/[id]/route";
 import { GET as list, POST as create } from "@/app/api/conversations/route";
+import { POST as allowAllergens } from "@/app/api/internal/genie/allow-allergens/route";
+import { POST as allowNonveg } from "@/app/api/internal/genie/allow-nonveg/route";
+import { GET as blockedDishes } from "@/app/api/internal/genie/blocked-dishes/route";
 import { GET as genieContext } from "@/app/api/internal/genie/context/route";
+import { POST as previewOrder } from "@/app/api/orders/preview/route";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { newToken } from "@/lib/auth/tokens";
 import { conversationDetailResponse, genieContextResponse } from "@/lib/contracts/chat";
@@ -121,6 +126,8 @@ describe.skipIf(!testServerUrl)("conversations and chat", () => {
     expect(genieContextResponse.parse(await context.json())).toEqual({
       user: { id: asha.id },
       conversation_id: id,
+      allow_nonveg: false,
+      allowed_allergens: [],
     });
   });
 
@@ -219,4 +226,173 @@ describe.skipIf(!testServerUrl)("conversations and chat", () => {
     expect(await ask(genie.token, "wrong")).toBe(403);
     expect(await ask("nonsense", KEY)).toBe(401);
   });
+
+  test("non-veg can be allowed for one chat, and allergies still apply", async () => {
+    const asha = await newUser();
+    const genieToken = async (chatId: string) => {
+      await (await say(asha.cookie, chatId)).text();
+      return sentToken();
+    };
+    const first = await genieToken(await newChat(asha.cookie));
+    const second = await genieToken(await newChat(asha.cookie));
+    const call = (path: string, authorization: string, body?: unknown) =>
+      new Request(`${ORIGIN}${path}`, {
+        method: body === undefined ? "GET" : "POST",
+        headers: { authorization, "x-service-key": KEY },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    await db.restaurant.create({
+      data: {
+        id: "R1",
+        city: "Pune",
+        is_open: true,
+        name: "Kitchen",
+        cuisine: "x",
+        description: "x",
+        lat: 18.5,
+        lng: 73.8,
+        rating: 4,
+        open_hours: "00:00-23:59",
+        price_band: 1,
+      },
+    });
+    const dish = await db.dish.create({
+      data: {
+        id: "CHICKEN",
+        restaurant_id: "R1",
+        name: "Butter Chicken",
+        price: 300,
+        veg_type: "nonveg",
+        allergens: ["dairy"],
+        jain_friendly: false,
+        prep_minutes: 20,
+        spice_level: 1,
+        rating: 4,
+      },
+    });
+    const add = async (authorization: string, extra = {}) => {
+      const body = { dish_id: dish.id, ...extra };
+      const response = await addToCart(call("/api/cart/items", authorization, body));
+      return { status: response.status, body: await response.json() };
+    };
+    const allow = (authorization: string) =>
+      allowNonveg(call("/api/internal/genie/allow-nonveg", authorization, {}));
+
+    // A limit saved on the cart would keep refusing, so allowing clears it.
+    const refused = await add(first, { diet: "veg" });
+    expect(refused.body.code).toBe("diet_conflict");
+
+    const mine = await db.profile.findUniqueOrThrow({ where: { user_id: asha.id } });
+    const { token, row } = newToken("mcp");
+    await db.authToken.create({ data: { ...row, user_id: asha.id } });
+    expect((await allow(`Bearer ${token}`)).status).toBe(403);
+    expect((await allow(first)).status).toBe(200);
+
+    const allergy = await add(first, { exclude_allergens: dish.allergens });
+    expect(allergy.body.code).toBe("allergen_conflict");
+    await db.cart.update({ where: { user_id: asha.id }, data: { excluded_allergens: [] } });
+
+    expect((await add(second)).body.code).toBe("diet_conflict");
+    expect((await add(`Bearer ${token}`)).body.code).toBe("diet_conflict");
+    expect((await add(first)).status).toBe(200);
+    const saved = await db.profile.findUniqueOrThrow({ where: { user_id: asha.id } });
+    expect(saved.diet).toBe(mine.diet);
+
+    // The shared cart is still refused where non-veg was not allowed.
+    const preview = (authorization: string) =>
+      previewOrder(call("/api/orders/preview", authorization, {}));
+    expect((await (await preview(second)).json()).code).toBe("diet_conflict");
+    expect((await preview(first)).status).toBe(200);
+  });
+
+  test("only the allergens named are allowed, only in that chat", async () => {
+    const asha = await newUser();
+    await db.profile.update({
+      where: { user_id: asha.id },
+      data: { allergens: ["dairy", "peanut"] },
+    });
+    const genieToken = async () => {
+      await (await say(asha.cookie, await newChat(asha.cookie))).text();
+      return sentToken();
+    };
+    const first = await genieToken();
+    const second = await genieToken();
+    const request = (path: string, authorization: string, body?: unknown) =>
+      new Request(`${ORIGIN}${path}`, {
+        method: body === undefined ? "GET" : "POST",
+        headers: { authorization, "x-service-key": KEY },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    await db.restaurant.create({
+      data: {
+        id: "R2",
+        city: "Pune",
+        is_open: true,
+        name: "Dairy House",
+        cuisine: "x",
+        description: "x",
+        lat: 18.5,
+        lng: 73.8,
+        rating: 4,
+        open_hours: "00:00-23:59",
+        price_band: 1,
+      },
+    });
+    for (const [id, name, allergens] of [
+      ["PANEER", "Paneer Tikka", ["dairy"]],
+      ["SATAY", "Peanut Paneer", ["dairy", "peanut"]],
+    ] as const) {
+      await db.dish.create({
+        data: {
+          id,
+          name,
+          allergens: [...allergens],
+          restaurant_id: "R2",
+          price: 100,
+          veg_type: "veg",
+          jain_friendly: false,
+          prep_minutes: 10,
+          spice_level: 1,
+          rating: 4,
+        },
+      });
+    }
+    const add = async (authorization: string, dish_id: string) => {
+      const response = await addToCart(request("/api/cart/items", authorization, { dish_id }));
+      return (await response.json()).code as string | undefined;
+    };
+    const look = async (authorization: string) => {
+      const path = "/api/internal/genie/blocked-dishes?dish_name=paneer&exclude_allergens=milk";
+      return (await blockedDishes(request(path, authorization))).json();
+    };
+
+    const before = await look(first);
+    expect(before.blocked).toEqual(["dairy", "peanut"]);
+    expect(before.dishes.map((d: { blocked_by: string[] }) => d.blocked_by)).toEqual([
+      ["dairy"],
+      ["dairy", "peanut"],
+    ]);
+
+    const allowed = await allowAllergens(
+      request("/api/internal/genie/allow-allergens", first, {
+        allergens: ["dairy"],
+        exclude_allergens: ["milk", "egg"],
+      }),
+    );
+    expect(await allowed.json()).toEqual({
+      allowed_allergens: ["dairy"],
+      exclude_allergens: ["egg"],
+    });
+
+    expect(await add(second, "PANEER")).toBe("allergen_conflict");
+    expect(await add(first, "SATAY")).toBe("allergen_conflict");
+    expect(await add(first, "PANEER")).toBeUndefined();
+    const preview = await previewOrder(request("/api/orders/preview", first, {}));
+    expect((await preview.json()).warnings).toContain(
+      "Paneer Tikka contains dairy, which you allowed for this chat",
+    );
+    const profile = await db.profile.findUniqueOrThrow({ where: { user_id: asha.id } });
+    expect(profile.allergens).toEqual(["dairy", "peanut"]);
+  });
 });
+

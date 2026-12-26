@@ -2,5 +2,7 @@
   "user": {
     "id": "user_01"
   },
-  "conversation_id": "conv_01"
+  "conversation_id": "conv_01",
+  "allow_nonveg": false,
+  "allowed_allergens": []
 }

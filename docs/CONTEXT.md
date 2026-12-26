@@ -30,7 +30,9 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
 
 ## Rules that must not break
 
-- Never add a dish with the user's allergen or one that breaks their diet.
+- Never add a dish with the user's allergen or one that breaks their diet. The
+  only exceptions are non-veg (D27) and named allergens (D28) that the user
+  explicitly allowed for one Genie chat.
 - No order without a preview and the user's explicit approval; above ₹2,000,
   ask for consent as well.
 - The agent's model never has `place_order`.
@@ -91,7 +93,9 @@ Settle it in issue 15, before the chat depends on streaming.
 
 Issue 13 (the Genie agent) is built on `feat/13-genie-agent`: chats, memory and
 ordering up to the preview (D26). Tried with the real model on the `dev` branch,
-not yet set up on production. Next is issue 14: consent, confirmation and placing.
+not yet set up on production. Non-veg and named allergens can be allowed for one
+chat (D27, D28); their two migrations are applied to `dev` only, so production
+needs them before that code is deployed. Next is issue 14: consent, confirmation and placing.
 
 ## Open questions
 

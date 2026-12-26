@@ -85,6 +85,48 @@ def merge_limits(limits: dict[str, Any], arguments: dict[str, Any]) -> dict[str,
     return merged
 
 
+# The whole reply must be a yes, so "ok, show me veg options" is not one.
+CLEAR_YES = re.compile(
+    r"\s*(yes|yeah|yep|sure|ok|okay|go ahead|allow( it| non[- ]?veg)?)"
+    r"(\W+(yes|please|i want|i would like|i do|want|it|non[- ]?veg|food|today|now"
+    r"|for this chat|for now|only|allow|go ahead))*\W*",
+    re.IGNORECASE,
+)
+
+
+def is_clear_yes(text: str) -> bool:
+    return CLEAR_YES.fullmatch(text) is not None
+
+
+def allergen_warning(reply: str, results: list[str], allowed: list[str]) -> str:
+    """Label every dish named in the reply that holds an allergen allowed here."""
+    risky: dict[str, set[str]] = {}
+
+    def look(value: Any) -> None:
+        if isinstance(value, list):
+            for item in value:
+                look(item)
+        elif isinstance(value, dict):
+            found = set(value.get("allergens") or []) & set(allowed)
+            if found and value.get("name"):
+                risky.setdefault(str(value["name"]), set()).update(found)
+            for item in value.values():
+                look(item)
+
+    for result in results:
+        look(json.loads(result) if result.startswith("{") else None)
+    # Longest first, so "Dosa (Large)" in the reply is not also counted as "Dosa".
+    named = []
+    for name in sorted(risky, key=len, reverse=True):
+        if name in reply:
+            named.append(name)
+            reply = reply.replace(name, "")
+    if not named:
+        return ""
+    lines = [f"- {name}: {', '.join(sorted(risky[name]))}" for name in named]
+    return "\n\n⚠ Contains allergens you allowed for this chat:\n" + "\n".join(lines)
+
+
 def limits_after_refused_reset(before: dict[str, Any], arguments: dict[str, Any]) -> dict[str, Any]:
     """The old order stays, but a newly stated allergy is never dropped."""
     return merge_limits(before, {"exclude_allergens": arguments.get("exclude_allergens")})

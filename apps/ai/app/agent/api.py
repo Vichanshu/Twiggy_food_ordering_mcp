@@ -60,7 +60,7 @@ class Refused(Exception):
 
 async def authorise(
     genie: Genie, authorization: str, service_key: str, conversation_id: str
-) -> str:
+) -> dict[str, Any]:
     """The web app checks the token; this service checks the chat it is for."""
     expected = genie.settings.internal_service_key.get_secret_value()
     if not expected or not secrets.compare_digest(service_key.encode(), expected.encode()):
@@ -75,7 +75,7 @@ async def authorise(
     context = response.json()
     if context["conversation_id"] != conversation_id:
         raise Refused(404, "not_found", "No such conversation")
-    return str(context["user"]["id"])
+    return dict(context)
 
 
 def thread(conversation_id: str) -> Any:
@@ -94,7 +94,9 @@ def event(data: dict[str, Any]) -> str:
     return f"data: {json.dumps(data)}\n\n"
 
 
-async def run_context(genie: Genie, authorization: str, user_id: str) -> RunContext:
+async def run_context(
+    genie: Genie, authorization: str, service_key: str, chat: dict[str, Any]
+) -> RunContext:
     profile = await genie.web.get("/api/profile", headers={"Authorization": authorization})
     profile.raise_for_status()
     connection: StreamableHttpConnection = {
@@ -105,7 +107,45 @@ async def run_context(genie: Genie, authorization: str, user_id: str) -> RunCont
     if genie.mcp_client is not None:
         connection["httpx_client_factory"] = genie.mcp_client
     tools = await load_mcp_tools(None, connection=connection)
-    return RunContext(user_id, {tool.name: tool for tool in tools}, profile.json())
+
+    async def allow_nonveg() -> None:
+        response = await genie.web.post(
+            "/api/internal/genie/allow-nonveg",
+            headers={"Authorization": authorization, "x-service-key": service_key},
+        )
+        response.raise_for_status()
+
+    internal = {"Authorization": authorization, "x-service-key": service_key}
+
+    async def allow_allergens(allergens: list[str], stated: list[str]) -> dict[str, list[str]]:
+        response = await genie.web.post(
+            "/api/internal/genie/allow-allergens",
+            headers=internal,
+            json={"allergens": allergens, "exclude_allergens": stated},
+        )
+        response.raise_for_status()
+        return dict(response.json())
+
+    async def blocked_dishes(dish_name: str, stated: list[str]) -> dict[str, Any]:
+        params: dict[str, Any] = {"exclude_allergens": stated}
+        if dish_name:
+            params["dish_name"] = dish_name[:100]
+        response = await genie.web.get(
+            "/api/internal/genie/blocked-dishes", headers=internal, params=params
+        )
+        response.raise_for_status()
+        return dict(response.json())
+
+    return RunContext(
+        str(chat["user"]["id"]),
+        {tool.name: tool for tool in tools},
+        profile.json(),
+        nonveg_allowed=chat["allow_nonveg"],
+        allow_nonveg=allow_nonveg,
+        allowed_allergens=chat["allowed_allergens"],
+        allow_allergens=allow_allergens,
+        blocked_dishes=blocked_dishes,
+    )
 
 
 @router.post("/chat")
@@ -120,8 +160,8 @@ async def chat(
     resources = AsyncExitStack()
     message = PASTED_TOKEN.sub("[token removed]", body.message)
     try:
-        user_id = await authorise(genie, authorization, x_service_key, body.conversation_id)
-        context = await run_context(genie, authorization, user_id)
+        chat = await authorise(genie, authorization, x_service_key, body.conversation_id)
+        context = await run_context(genie, authorization, x_service_key, chat)
         memory = await resources.enter_async_context(genie.open_memory(body.conversation_id))
     except Refused as refused:
         return refused.response

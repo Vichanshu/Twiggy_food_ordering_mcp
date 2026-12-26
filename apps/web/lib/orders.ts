@@ -22,7 +22,7 @@ import type {
   previewBody,
 } from "@/lib/contracts/orders";
 import { getDb } from "@/lib/db";
-import { lockProfile } from "@/lib/profile";
+import { chatExceptions, forChat, lockProfile } from "@/lib/profile";
 import {
   CONSENT_THRESHOLD,
   dishProblem,
@@ -157,7 +157,7 @@ export async function previewOrder(identity: Identity, body: z.output<typeof pre
   }
 
   const result = await getDb().$transaction(async (tx) => {
-    const profile = await lockProfile(tx, userId);
+    const profile = await forChat(tx, await lockProfile(tx, userId), identity.conversationId);
     await tx.cart.createMany({ data: [{ user_id: userId }], skipDuplicates: true });
     const cart = (await findCart(tx, userId))!;
 
@@ -240,6 +240,13 @@ export async function previewOrder(identity: Identity, body: z.output<typeof pre
     });
 
     const warnings: string[] = [];
+    const { allowed_allergens } = await chatExceptions(tx, userId, conversationId);
+    for (const { name, allergens } of items) {
+      const risky = allergens.filter((a) => allowed_allergens.includes(a));
+      if (risky.length > 0) {
+        warnings.push(`${name} contains ${risky.join(", ")}, which you allowed for this chat`);
+      }
+    }
     if (overProfileBudget(total, profile.budget)) {
       warnings.push(`The total is above your usual budget of ${profile.budget} rupees`);
     }
@@ -363,7 +370,7 @@ export async function approveOrder(identity: Identity, body: z.output<typeof app
 export async function placeOrder(identity: Identity, confirmationId: string) {
   const { userId } = identity;
   return getDb().$transaction(async (tx) => {
-    const profile = await lockProfile(tx, userId);
+    const profile = await forChat(tx, await lockProfile(tx, userId), identity.conversationId);
     const confirmation = await findOwnConfirmation(tx, identity, confirmationId);
 
     const unused = { used_at: null, expires_at: unexpired() };

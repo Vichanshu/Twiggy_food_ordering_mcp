@@ -964,7 +964,64 @@ The user and conversation that the Genie token belongs to, so the agent can refu
   "user": {
     "id": "user_01"
   },
-  "conversation_id": "conv_01"
+  "conversation_id": "conv_01",
+  "allow_nonveg": false,
+  "allowed_allergens": []
+}
+```
+
+### `POST /api/internal/genie/allow-nonveg`
+
+Record that the user allowed non-veg food in this chat. The agent calls it only after its code has read a clear yes to its question. For this conversation's token, the diet then counts as non-veg in search, menus, dishes, the cart, preview and placement. The saved profile and allergies do not change. A diet limit saved on the cart is cleared. No body.
+
+**Auth:** internal. **Success:** 200. **Errors:** `unauthorized`, `forbidden`.
+
+**Output**
+
+```json
+{
+  "allow_nonveg": true
+}
+```
+
+### `POST /api/internal/genie/allow-allergens`
+
+Record that the user allowed these allergens in this chat, after the agent's code read a clear yes to a question naming them. Matching exclusions saved on the cart are cleared. `exclude_allergens` in the reply is what was stated in the chat and still applies. The saved profile does not change.
+
+**Auth:** internal. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `forbidden`.
+
+**Input**
+
+```json
+{
+  "allergens": ["dairy"],
+  "exclude_allergens": []
+}
+```
+
+**Output**
+
+```json
+{
+  "allowed_allergens": ["dairy"],
+  "exclude_allergens": []
+}
+```
+
+### `GET /api/internal/genie/blocked-dishes`
+
+What this chat currently avoids and, with `dish_name`, up to 5 dishes of that name that it hides.
+
+**Auth:** internal. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `forbidden`.
+
+**Output**
+
+```json
+{
+  "blocked": ["dairy"],
+  "dishes": [
+    { "name": "Paneer Tikka", "restaurant_name": "Green Cafe 77", "blocked_by": ["dairy"] }
+  ]
 }
 ```
 

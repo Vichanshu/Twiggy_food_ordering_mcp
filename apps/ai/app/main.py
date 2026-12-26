@@ -47,8 +47,8 @@ def gemini(settings: Settings) -> BaseChatModel:
         model=settings.genie_model,
         # A placeholder keeps the service starting without a key; chats then fail.
         api_key=settings.google_api_key.get_secret_value() or "not-configured",
-        timeout=30,
-        # The graph does its own waiting when the model is busy.
+        timeout=20,
+        # The graph does its own waiting when the model is busy or fails.
         max_retries=1,
     )
 

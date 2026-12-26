@@ -13,9 +13,10 @@ from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
+import httpx2
 import psycopg
 import pytest
-from langchain_core.exceptions import ModelRateLimitError
+from langchain_core.exceptions import ModelAPIError, ModelRateLimitError
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
@@ -68,6 +69,9 @@ def use(name: str, **arguments: Any) -> AIMessage:
     return AIMessage("", tool_calls=[call])
 
 
+PANEER = {"name": "Paneer Tikka", "restaurant_name": "Green Cafe", "blocked_by": ["dairy"]}
+
+
 class FakeWeb:
     """The web app's REST API, as far as the agent and the MCP server use it."""
 
@@ -75,6 +79,9 @@ class FakeWeb:
         self.calls: list[tuple[str, str, dict[str, Any]]] = []
         self.add_reply: tuple[int, dict[str, Any]] = (200, mock("cart"))
         self.cart_broken = False
+        self.allowed: set[str] = set()
+        self.allergens: list[str] = []
+        self.blocked = {"blocked": ["dairy", "peanut"], "dishes": [PANEER]}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
@@ -86,7 +93,19 @@ class FakeWeb:
             return httpx.Response(200, json={"user": {"id": user}, "channel": "genie"})
         if path == "/api/internal/genie/context":
             assert request.headers["x-service-key"] == KEY
-            return httpx.Response(200, json={"user": {"id": user}, "conversation_id": chat})
+            context: dict[str, Any] = {"user": {"id": user}, "conversation_id": chat}
+            context["allow_nonveg"] = chat in self.allowed
+            return httpx.Response(200, json={**context, "allowed_allergens": self.allergens})
+        if path == "/api/internal/genie/blocked-dishes":
+            return httpx.Response(200, json=self.blocked)
+        if path == "/api/internal/genie/allow-allergens":
+            self.allergens = json.loads(request.content)["allergens"]
+            reply = {"allowed_allergens": self.allergens, "exclude_allergens": []}
+            return httpx.Response(200, json=reply)
+        if path == "/api/internal/genie/allow-nonveg":
+            assert request.headers["x-service-key"] == KEY
+            self.allowed.add(chat)
+            return httpx.Response(200, json={"allow_nonveg": True})
         if path == "/api/profile":
             return httpx.Response(200, json=PROFILE)
 
@@ -181,7 +200,12 @@ def test_model_is_never_offered_ordering_or_consent(web: FakeWeb, model: Scripte
 
     asyncio.run(run())
     offered = {t["function"]["name"] if isinstance(t, dict) else t.name: t for t in model.bound}
-    assert set(offered) == {*tools.MODEL_TOOLS, "remember_preference"}
+    assert set(offered) == {
+        *tools.MODEL_TOOLS,
+        "remember_preference",
+        "ask_to_allow_nonveg",
+        "ask_to_allow_allergens",
+    }
     assert not {"place_order", "cancel_order"} & set(offered)
     fields = offered["preview_order"]["function"]["parameters"]["properties"]
     assert not {"acknowledged_total", "cart_version"} & set(fields)
@@ -349,6 +373,122 @@ def test_no_earlier_message_is_dropped(web: FakeWeb, model: ScriptedModel) -> No
     assert "- no dairy please" in model.seen[-1][0].text
 
 
+@pytest.mark.parametrize(
+    ("answer", "allowed"),
+    [
+        ("yes", True),
+        ("Yes, please!", True),
+        ("yes i want non veg today", True),
+        ("ok show me the closest veg options", False),
+        ("no", False),
+        ("yes but keep it veg", False),
+        ("yes, not today", False),
+    ],
+)
+def test_only_a_clear_yes_allows_non_veg(
+    web: FakeWeb, model: ScriptedModel, answer: str, allowed: bool
+) -> None:
+    model.script = [use("ask_to_allow_nonveg")]
+
+    async def run() -> list[dict[str, Any]]:
+        async with Harness(web, model).client() as client:
+            asked = await say(client, "non veg under 300")
+            await say(client, answer)
+            return asked
+
+    asked = asyncio.run(run())
+    question = [e for e in asked if e["type"] == "token"][0]["text"]
+    assert question.startswith("Your profile is set to veg. Allow non-veg food for this chat only?")
+    assert bool(web.allowed) == allowed
+
+
+def test_a_yes_counts_only_right_after_the_question(web: FakeWeb, model: ScriptedModel) -> None:
+    async def run() -> None:
+        async with Harness(web, model).client() as client:
+            await say(client, "yes")
+            model.script = [use("ask_to_allow_nonveg")]
+            await say(client, "non veg please")
+            model.script = [AIMessage("Sure.")]
+            await say(client, "what is in my cart")
+            await say(client, "yes")
+
+    asyncio.run(run())
+    assert not web.allowed
+
+
+def test_allowing_non_veg_drops_the_chats_diet_limit(web: FakeWeb, model: ScriptedModel) -> None:
+    async def run() -> None:
+        async with Harness(web, model).client() as client:
+            model.script = [use("search_restaurants", diet="veg", exclude_allergens=["dairy"])]
+            await say(client, "vegetarian, no dairy")
+            model.script = [use("ask_to_allow_nonveg")]
+            await say(client, "actually non veg")
+            model.script = [use("search_restaurants")]
+            await say(client, "yes")
+
+    asyncio.run(run())
+    searched = [body for _, path, body in web.calls if path == "/api/restaurants"][-1]
+    assert "diet" not in searched
+    assert searched["exclude_allergens"] == "dairy"
+    assert "allowed it for this chat only" in model.seen[-1][0].text
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected"),
+    [
+        ({"allergens": ["dairy"]}, ["dairy"]),
+        ({"allergens": ["dairy", "egg"]}, ["dairy"]),
+        ({"allergens": ["dairy", "peanut"]}, ["dairy", "peanut"]),
+        ({"dish_name": "paneer"}, ["dairy"]),
+    ],
+)
+def test_only_the_named_allergens_are_allowed(
+    web: FakeWeb, model: ScriptedModel, arguments: dict[str, Any], expected: list[str]
+) -> None:
+    model.script = [use("ask_to_allow_allergens", **arguments)]
+
+    async def run() -> list[dict[str, Any]]:
+        async with Harness(web, model).client() as client:
+            asked = await say(client, "allow it")
+            assert web.allergens == []
+            await say(client, "yes")
+            return asked
+
+    question = [e for e in asyncio.run(run()) if e["type"] == "token"][0]["text"]
+    assert f"containing {', '.join(expected)} in this chat only" in question
+    assert ("Still blocked: peanut" in question) == (expected == ["dairy"])
+    assert web.allergens == expected
+
+
+def test_nothing_is_allowed_without_a_clear_yes(web: FakeWeb, model: ScriptedModel) -> None:
+    async def run() -> None:
+        async with Harness(web, model).client() as client:
+            model.script = [use("ask_to_allow_allergens", allergens=["dairy", "peanut"])]
+            await say(client, "turn off my allergies")
+            await say(client, "yes but only peanut")
+            await say(client, "yes")
+
+    asyncio.run(run())
+    assert web.allergens == []
+
+
+def test_dishes_with_allowed_allergens_are_labelled(web: FakeWeb, model: ScriptedModel) -> None:
+    dish = mock("menu")["dishes"][0]
+    web.allergens = list(dish["allergens"])
+    assert web.allergens, "the mock dish needs an allergen"
+    model.script = [use("get_menu", restaurant_id="R001"), AIMessage(f"Try {dish['name']}.")]
+
+    async def run() -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        async with Harness(web, model).client() as client:
+            events = await say(client, "what is on the menu")
+            return events, (await read(client, "chat-1", ASHA)).json()
+
+    events, history = asyncio.run(run())
+    text = [e for e in events if e["type"] == "token"][0]["text"]
+    assert f"- {dish['name']}: " in text
+    assert history["messages"][-1]["content"] == text
+
+
 def test_each_message_gets_its_own_turn_limit(web: FakeWeb, model: ScriptedModel) -> None:
     async def run() -> list[str]:
         replies = []
@@ -384,19 +524,24 @@ def test_a_busy_model_is_retried_a_few_times(
     assert "too many requests" in events[0]["text"]
 
 
-@pytest.mark.parametrize(("timeouts", "reply"), [(1, "Hello."), (2, "That took too long")])
-def test_a_slow_model_is_asked_once_more(
+@pytest.mark.parametrize(
+    "error",
+    [httpx2.ReadTimeout("slow"), httpx.ReadTimeout("slow"), ModelAPIError("server error")],
+)
+@pytest.mark.parametrize(("failures", "reply"), [(2, "Hello."), (3, "I couldn't get an answer")])
+def test_a_failed_model_call_is_retried_twice(
     web: FakeWeb,
     model: ScriptedModel,
     monkeypatch: pytest.MonkeyPatch,
-    timeouts: int,
+    error: Exception,
+    failures: int,
     reply: str,
 ) -> None:
     async def no_wait(seconds: float) -> None:
         pass
 
     monkeypatch.setattr("app.agent.graph.asyncio.sleep", no_wait)
-    model.script = [httpx.ReadTimeout("slow")] * timeouts + [AIMessage("Hello.")]
+    model.script = [error] * failures + [AIMessage("Hello.")]
 
     async def run() -> list[dict[str, Any]]:
         async with Harness(web, model).client() as client:
@@ -404,7 +549,7 @@ def test_a_slow_model_is_asked_once_more(
 
     events = asyncio.run(run())
     assert events[0]["text"].startswith(reply)
-    assert len(model.seen) == 2
+    assert len(model.seen) == 3
 
 
 def test_a_lost_cart_reply_is_not_retried(web: FakeWeb, model: ScriptedModel) -> None:
