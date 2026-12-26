@@ -193,3 +193,23 @@ pinned ones without it. Nothing is deployed yet.
 Local `.env` files now point to a new Neon `dev` branch. It reports the schema up
 to date, with 120 restaurants and 3000 dishes. The earlier branch, `production`,
 is left for the deployed apps.
+
+## Issue 12: public checks (2026-12-26)
+
+Both projects are deployed. On the public addresses, directly and through the
+web app:
+
+- The evaluator endpoint returned exactly `{"token": "..."}`.
+- All eight tools worked, including consent above Rs 2,000, and two users could
+  not touch each other's order. This left test users and orders in production.
+- `/mcp`: 401 for a bad token, 403 for an unknown origin, 405 for GET and
+  DELETE, and `/mcp/` redirects to `/mcp`.
+- Recent logs held no token or database address.
+- After a quiet spell the Python service answered in 2.4 s, then 0.4 s. It was
+  not idle for the whole 25 minutes.
+
+Streaming was tested with a temporary Python app (8 messages, one a second),
+since deleted. Messages arrived one at a time, but some streams then hung: 12 of
+110 on one network and 2 of 20 on a phone hotspot, both from the same computer.
+A similar stream from another host stalled 0 of 30 times, and 40 short requests
+to the Python service all succeeded. The cause is unknown.
