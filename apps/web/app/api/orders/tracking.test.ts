@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { POST as evalToken } from "@/app/api/eval/token/route";
 import { POST as cancel } from "@/app/api/orders/[id]/cancel/route";
+import { GET as events } from "@/app/api/orders/[id]/events/route";
 import { GET as track } from "@/app/api/orders/[id]/route";
 import { GET as list } from "@/app/api/orders/route";
 import type { PrismaClient } from "@/generated/prisma/client";
@@ -209,5 +210,35 @@ describe.skipIf(!testServerUrl)("order history, tracking and cancellation", () =
     const fromClient = { ...auth, origin: "https://client.example" };
     expect((await cancelOne(fromClient, "mcp")).status).toBe(200);
     expect((await trackOne({}, "mcp")).status).toBe(401);
+  });
+
+  test("the event stream is for the signed-in owner only", async () => {
+    const owner = await user();
+    const other = await user();
+    await order(owner.id, "ev1");
+
+    async function session(userId: string) {
+      const { token, row } = newToken("session");
+      await db.authToken.create({ data: { ...row, user_id: userId } });
+      return { cookie: `session=${token}` };
+    }
+    const open = (headers: Headers) =>
+      events(new Request("http://localhost/api/orders/ev1/events", { headers }), {
+        params: Promise.resolve({ id: "ev1" }),
+      });
+
+    expect((await open({})).status).toBe(401);
+    // The contract is a browser session: an MCP token is not enough.
+    expect((await open(owner.auth)).status).toBe(401);
+    expect((await open(await session(other.id))).status).toBe(404);
+
+    // Delivered already, so the stream sends it once and ends.
+    at(500);
+    const response = await open(await session(owner.id));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/event-stream");
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    const data = /^data: (.*)$/m.exec(await response.text())![1];
+    expect(orderResponse.parse(JSON.parse(data)).status).toBe("DELIVERED");
   });
 });

@@ -72,7 +72,7 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
   36). Nothing creates approval questions or Genie tokens yet (issues 13 and 14).
   `INTERNAL_SERVICE_KEY` must be set for the internal endpoints.
 - Issue 10 (status simulation, history, tracking, cancellation) is merged (pull
-  request 37). Live updates are issue 16.
+  request 37). Live updates are issue 16 (D31).
 - Issue 11 (the eight MCP tools, per-user tokens) is merged (pull request 38)
   and checked by hand in MCP Inspector and VS Code Copilot. Issue 6 is closed.
 - Required of issues 13 and 14: get the user's actual approval before calling
@@ -94,8 +94,11 @@ The chat screen detects this and offers a reload; the cause is still unknown.
 Issues 13 (the Genie agent) and 14 (consent, confirmation, placement and
 cancelling, D29) are merged; production has its tables and migrations. Issue 15
 (the screens, D30) is merged (pull request 44). Issues 24 (regression tests,
-`scripts/test.sh`) and 18 (agent evaluation, EVALUATION.md, D32) are done; next
-is issue 19.
+`scripts/test.sh`), 18 (agent evaluation, EVALUATION.md, D32) and 16 (live order
+status and the `/orders` history page, D31) are done; next is issue 19.
+
+Planned, not yet done: move the web app, AI service and database to one AWS EC2
+server with Docker Compose, once the app is complete.
 
 On a slow database connection cart writes take 3 to 8 seconds, so the
 transaction limit is 15 seconds (Prisma's 5 failed with P2028).

@@ -41,6 +41,11 @@ export function orderTimeline(
   return timeline;
 }
 
+/** Nothing changes after these. */
+export function isFinal(status: OrderStatus): boolean {
+  return status === "DELIVERED" || status === "CANCELLED";
+}
+
 export function canCancel(status: OrderStatus): boolean {
   return status === "PLACED" || status === "ACCEPTED";
 }

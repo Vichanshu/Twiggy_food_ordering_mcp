@@ -317,6 +317,18 @@ the allergen and requiring a yes keeps that a deliberate choice.
 **Why:** It uses the existing API, needs no new dependency and is easy to explain.
 
 
+## D31. Live order status (2026-12-27)
+
+- `GET /api/orders/{id}/events` reads the order every 3 seconds and sends it when
+  the status changes. A stream lasts at most 50 seconds; the browser reconnects.
+- While a stream is down the browser polls every 5 seconds.
+- The chat lists recent orders every 5 seconds, so orders placed over MCP appear.
+- At most 3 orders hold a stream at once, because browsers allow few connections
+  to one site over HTTP/1.1. Older ones update from the list.
+
+**Why:** status is worked out from time, so there is nothing to push from and no
+message broker is needed. It behaves the same on Vercel and on one server.
+
 ## D32. How Genie is evaluated (2026-12-27)
 
 - A new account per case, written straight to the database, because signup allows
