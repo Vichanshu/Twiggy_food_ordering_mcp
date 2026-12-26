@@ -1,5 +1,7 @@
 """The Genie graph: load_context -> agent <-> tools -> respond.
 
+A preview or a cancellation leaves that loop for the steps in ordering.py.
+
 Saved per chat: the messages and the limits the user has stated. The user, the
 chat and the token arrive in RunContext, which is never saved.
 """
@@ -8,9 +10,7 @@ import asyncio
 import json
 import logging
 import uuid
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
-from typing import Annotated, Any, Literal, TypedDict
+from typing import Any, Literal
 
 import httpx
 import httpx2
@@ -24,16 +24,17 @@ from langchain_core.messages import (
     SystemMessage,
     ToolMessage,
 )
-from langchain_core.tools import BaseTool, tool
+from langchain_core.tools import tool
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
-from langgraph.graph.message import add_messages
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.store.base import BaseStore
 
+from app.agent import ordering
 from app.agent import tools as rules
+from app.agent.state import RunContext, State
 
 logger = logging.getLogger(__name__)
 
@@ -77,38 +78,11 @@ PROMPT = """You are Twiggy Genie. You help one user order food.
   or menu does not show, call ask_to_allow_allergens: with the allergens they named
   (every one only if they ask for all), or with the dish's name if they named a dish.
   Do not ask in your own words.
-- You cannot place or cancel orders yet. After a preview, show the items and total
-  and say that confirming in chat is not available yet.
+- When the user wants to order, call preview_order. The app then shows the order and
+  asks them to confirm. Never ask for that confirmation yourself, and never say an
+  order was placed or cancelled.
+- When the user wants to cancel an order, call ask_to_cancel_order with its id.
 - Use remember_preference for lasting tastes such as spice level, never for passwords or keys."""
-
-
-class State(TypedDict, total=False):
-    messages: Annotated[list[AnyMessage], add_messages]
-    # Budget, diet, allergies and time limit stated in this chat.
-    limits: dict[str, Any]
-    # Reset on every message from the user.
-    iterations: int
-    cart_unknown: bool
-    # What was just asked, such as {"nonveg": True}. Only the next message answers it.
-    asked: dict[str, Any]
-    context: str
-
-
-@dataclass
-class RunContext:
-    """One request only. Holds the tools, which carry the user's token."""
-
-    user_id: str
-    tools: dict[str, BaseTool]
-    profile: dict[str, Any] = field(default_factory=dict)
-    nonveg_allowed: bool = False
-    # Records the user's yes in the web app, which enforces the diet.
-    allow_nonveg: Callable[[], Awaitable[None]] | None = None
-    allowed_allergens: list[str] = field(default_factory=list)
-    # Records a yes; returns all allowed allergens and the exclusions still stated.
-    allow_allergens: Callable[[list[str], list[str]], Awaitable[dict[str, list[str]]]] | None = None
-    # What is avoided now, and the dishes of a given name that this hides.
-    blocked_dishes: Callable[[str, list[str]], Awaitable[dict[str, Any]]] | None = None
 
 
 @tool
@@ -130,6 +104,12 @@ Allergen = Literal["dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shell
 def ask_to_allow_allergens(allergens: list[Allergen] | None = None, dish_name: str = "") -> str:
     """Ask the user to allow allergens in this chat. Give the allergens they named,
     or the name of a dish they want that is not shown."""
+    return "asked"
+
+
+@tool
+def ask_to_cancel_order(order_id: str) -> str:
+    """Ask the user to confirm cancelling one of their orders."""
     return "asked"
 
 
@@ -235,7 +215,16 @@ async def load_context(state: State, runtime: Runtime[RunContext]) -> State:
                 context.allowed_allergens
             ),
         }
+    close_pending = state.get("close_pending", False)
+    if close_pending:
+        close_pending = not await ordering.close_question(context)
+    ok, history = await context.call_web("GET", "/api/orders?limit=5", None)
+    recent = [
+        {"order_id": o["id"], "total": o["total"], "status": o["status"]}
+        for o in (history.get("orders", []) if ok else [])
+    ]
     facts = {
+        "recent orders": recent,
         "profile (authoritative)": profile,
         "cart": cart,
         "limits stated in this chat": limits,
@@ -244,7 +233,8 @@ async def load_context(state: State, runtime: Runtime[RunContext]) -> State:
 
     # The new message is last; an interrupted call can only be before it.
     repairs = unanswered_calls(earlier)
-    result = State(context=json.dumps(facts), iterations=0, limits=limits, asked={})
+    result = State(context=json.dumps(facts), iterations=0, limits=limits, asked={}, gate=None)
+    result["close_pending"] = close_pending
     # An earlier write with a lost reply stays unresolved if the cart cannot be read.
     result["cart_unknown"] = not cart_read and state.get("cart_unknown", False)
     if repairs:
@@ -279,7 +269,7 @@ def build_graph(
 ) -> CompiledStateGraph[State, RunContext, State, State]:
     async def agent(state: State, runtime: Runtime[RunContext]) -> State:
         schemas = [rules.schema_for_model(runtime.context.tools[n]) for n in rules.MODEL_TOOLS]
-        asking = [ask_to_allow_nonveg, ask_to_allow_allergens]
+        asking = [ask_to_allow_nonveg, ask_to_allow_allergens, ask_to_cancel_order]
         bound = model.bind_tools([*schemas, remember_preference, *asking])
         try:
             reply = await ask_model(bound, messages_for_model(state))
@@ -313,6 +303,8 @@ def build_graph(
         # One question per turn, so a yes can only mean one thing.
         asked: dict[str, Any] = {}
         question = ""
+        # Set by a preview or a cancellation; code then asks the user.
+        gate: dict[str, Any] | None = None
 
         # One at a time: each cart change depends on the one before it.
         for call in request.tool_calls:
@@ -341,6 +333,18 @@ def build_graph(
                     if wanted:
                         asked, question = {"allergens": wanted}, text
                         reply = {"asked": True}
+            elif name == "ask_to_cancel_order":
+                order_id = str(arguments.get("order_id", ""))
+                tracking = runtime.context.tools["track_order"]
+                order, ok = await rules.call_tool(tracking, {"order_id": order_id})
+                if ok and order["status"] in ("PLACED", "ACCEPTED"):
+                    gate = {"type": "cancel", "order": order}
+                    reply = {"asked": True}
+                else:
+                    message = order.get("message") or f"An order that is {order['status']} "
+                    reply, ok = {"asked": False, "message": message}, False
+                    if "status" in order:
+                        reply["message"] = f"A {order['status']} order cannot be cancelled"
             elif name not in rules.MODEL_TOOLS:
                 reply, ok = {"code": "forbidden", "message": "You cannot use this tool"}, False
             elif name == "add_to_cart" and cart_unknown:
@@ -353,6 +357,11 @@ def build_graph(
                     cart_unknown = True
                 elif name == "view_cart" and ok:
                     cart_unknown = False
+                if name == "preview_order" and ok:
+                    gate = ordering.gate_from_preview(reply)
+                elif name == "add_to_cart":
+                    # The cart moved on, so an earlier preview is no longer the order.
+                    gate = None
 
             if arguments.get("reset") and not ok:
                 limits = rules.limits_after_refused_reset(before, arguments)
@@ -379,6 +388,7 @@ def build_graph(
                 )
             )
         update = State(messages=[*results], limits=limits, cart_unknown=cart_unknown)
+        update["gate"] = None if asked else gate
         if asked:
             # Written here, so the user is asked exactly what a yes will allow.
             update["messages"] = [*results, AIMessage(question)]
@@ -386,7 +396,12 @@ def build_graph(
         return update
 
     def after_tools(state: State) -> str:
-        return "respond" if isinstance(state["messages"][-1], AIMessage) else "agent"
+        if isinstance(state["messages"][-1], AIMessage):
+            return "respond"
+        return "open_gate" if state.get("gate") else "agent"
+
+    def after_opening(state: State) -> str:
+        return "wait_for_answer" if state.get("gate") else END
 
     def after_agent(state: State) -> str:
         last = state["messages"][-1]
@@ -411,6 +426,19 @@ def build_graph(
     graph.add_edge(START, "load_context")
     graph.add_edge("load_context", "agent")
     graph.add_conditional_edges("agent", after_agent, ["tools", "respond"])
-    graph.add_conditional_edges("tools", after_tools, ["agent", "respond"])
+    graph.add_conditional_edges("tools", after_tools, ["agent", "respond", "open_gate"])
+    graph.add_node("open_gate", ordering.open_gate)
+    graph.add_node("wait_for_answer", ordering.wait_for_answer)
+    graph.add_node("close_gate", ordering.close_gate)
+    graph.add_node("give_consent", ordering.give_consent)
+    graph.add_node("place", ordering.place)
+    graph.add_node("cancel", ordering.cancel)
+    graph.add_conditional_edges("open_gate", after_opening, ["wait_for_answer", END])
+    answers = ["give_consent", "place", "cancel", "close_gate"]
+    graph.add_conditional_edges("wait_for_answer", ordering.after_answer, answers)
+    graph.add_conditional_edges("close_gate", ordering.after_close, ["load_context", END])
+    graph.add_conditional_edges("give_consent", ordering.after_consent, ["open_gate", END])
+    graph.add_edge("place", END)
+    graph.add_edge("cancel", END)
     graph.add_edge("respond", END)
     return graph.compile(checkpointer=checkpointer, store=store)

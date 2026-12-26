@@ -46,6 +46,19 @@ export const blockedDishesResponse = z.strictObject({
 
 export const allowNonvegResponse = z.strictObject({ allow_nonveg: z.literal(true) });
 
+export const openQuestionBody = z.discriminatedUnion("type", [
+  z.strictObject({
+    type: z.literal("consent"),
+    cart_version: z.number().int().nonnegative(),
+    total: rupees,
+  }),
+  z.strictObject({ type: z.literal("confirmation"), confirmation_id: id }),
+]);
+
+export const openQuestionResponse = z.strictObject({ question_id: id, expires_at: timestamp });
+
+export const closeQuestionResponse = z.strictObject({ closed: z.boolean() });
+
 export const conversationListResponse = z.strictObject({
   conversations: z.array(conversation),
 });
@@ -75,7 +88,12 @@ export const conversationDetailResponse = conversation.extend({
 });
 
 export const chatBody = z.union([
-  z.strictObject({ conversation_id: id, message: z.string().min(1).max(2000) }),
+  // question_id names the question on screen, so a late answer cannot take another.
+  z.strictObject({
+    conversation_id: id,
+    message: z.string().min(1).max(2000),
+    question_id: id.optional(),
+  }),
   z.strictObject({
     conversation_id: id,
     action: z.enum(["consent", "confirm", "reject"]),

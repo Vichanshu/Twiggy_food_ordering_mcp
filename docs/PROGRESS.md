@@ -230,3 +230,17 @@ has not happened again with the real model.
 Seen locally: replies took about 26 to 30 seconds, and one cart write failed once
 with a database transaction timeout (P2028) in the existing cart code. Not tested
 on Vercel.
+
+## Issue 14: consent, confirmation and placement (2026-12-26)
+
+Genie now asks, then places or cancels. Tests cover rejection, a cart edit, an
+unrelated question, expiry, stale and wrong buttons, another chat, two
+confirmations at once, a change or failure between approval and placement, and a
+restart while a question waits. No migration.
+
+With the real model on `dev`: consent above ₹2,000 led to a confirmation; a
+button placed one order, a second press was refused, and a typed yes cancelled it.
+
+Seen locally: the connection to the database was slow (2.8 s to connect), and
+several cart writes failed with a transaction timeout (P2028). The agent did not
+add twice, but ran out of turns on one edit. Not tested on Vercel.

@@ -91,11 +91,10 @@ Issue 12 (first deployment, D24) is deployed and checked. Production uses the
 Open risk: some streamed replies from Vercel stalled in testing (see PROGRESS).
 Settle it in issue 15, before the chat depends on streaming.
 
-Issue 13 (the Genie agent) is built on `feat/13-genie-agent`: chats, memory and
-ordering up to the preview (D26). Tried with the real model on the `dev` branch,
-not yet set up on production. Non-veg and named allergens can be allowed for one
-chat (D27, D28); their two migrations are applied to `dev` only, so production
-needs them before that code is deployed. Next is issue 14: consent, confirmation and placing.
+Issue 13 (the Genie agent) is merged and deployed, with its production tables and
+the D27 and D28 migrations applied. Issue 14 (consent, confirmation, placement
+and cancelling in chat, D29) is built on `feat/14-consent-confirmation` and tried
+with the real model on `dev`; it needs no migration. Next is issue 15, the screen.
 
 ## Open questions
 

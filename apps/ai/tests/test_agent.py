@@ -82,6 +82,15 @@ class FakeWeb:
         self.allowed: set[str] = set()
         self.allergens: list[str] = []
         self.blocked = {"blocked": ["dairy", "peanut"], "dishes": [PANEER]}
+        # Replies of the ordering steps, and the ordering calls made, in order.
+        self.previews: list[dict[str, Any]] = []
+        self.approve_reply: tuple[int, dict[str, Any]] = (201, mock("approval"))
+        self.place_reply: tuple[int, dict[str, Any]] = (201, mock("order"))
+        self.order_status = "ACCEPTED"
+        self.steps: list[str] = []
+        self.open_reply = (201, mock("question"))
+        self.close_status = 200
+        self.cancel_reply = (200, mock("order-cancelled"))
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
@@ -108,6 +117,14 @@ class FakeWeb:
             return httpx.Response(200, json={"allow_nonveg": True})
         if path == "/api/profile":
             return httpx.Response(200, json=PROFILE)
+        if path.startswith("/api/internal/") or path.startswith("/api/orders/"):
+            return self.ordering(request, path)
+        if path == "/api/orders":
+            if request.method == "GET":
+                return httpx.Response(200, json=mock("order-list"))
+            self.steps.append("place")
+            status, reply = self.place_reply
+            return httpx.Response(status, json=reply)
 
         body = json.loads(request.content) if request.content else {}
         query = request.url.params
@@ -121,11 +138,40 @@ class FakeWeb:
             return httpx.Response(500, json={})
         replies = {
             "/api/cart": "cart",
-            "/api/orders/preview": "preview-ready",
             "/api/restaurants": "search",
             "/api/restaurants/R001/menu": "menu",
         }
         return httpx.Response(200, json=mock(replies[path]))
+
+    def ordering(self, request: httpx.Request, path: str) -> httpx.Response:
+        if path == "/api/orders/preview":
+            self.steps.append("preview")
+            self.calls.append((request.method, path, json.loads(request.content or b"{}")))
+            reply = self.previews.pop(0) if self.previews else mock("preview-ready")
+            return httpx.Response(200, json=reply)
+        if path.startswith("/api/internal/"):
+            assert request.headers["x-service-key"] == KEY
+        if path == "/api/internal/genie/questions":
+            self.steps.append(f"open {json.loads(request.content)['type']}")
+            status, reply = self.open_reply
+            return httpx.Response(status, json=reply)
+        if path == "/api/internal/genie/questions/close":
+            self.steps.append("close")
+            status, self.close_status = self.close_status, 200
+            return httpx.Response(status, json={"closed": True})
+        if path == "/api/internal/orders/consent":
+            self.steps.append("consent")
+            return httpx.Response(201, json=mock("consent"))
+        if path == "/api/internal/orders/approve":
+            self.steps.append("approve")
+            status, reply = self.approve_reply
+            return httpx.Response(status, json=reply)
+        order = {**mock("order"), "status": self.order_status}
+        if path.endswith("/cancel"):
+            self.steps.append("cancel")
+            status, reply = self.cancel_reply
+            return httpx.Response(status, json=reply)
+        return httpx.Response(200, json=order)
 
     def posted(self, path: str) -> list[dict[str, Any]]:
         return [body for method, p, body in self.calls if p == path and method == "POST"]
@@ -205,6 +251,7 @@ def test_model_is_never_offered_ordering_or_consent(web: FakeWeb, model: Scripte
         "remember_preference",
         "ask_to_allow_nonveg",
         "ask_to_allow_allergens",
+        "ask_to_cancel_order",
     }
     assert not {"place_order", "cancel_order"} & set(offered)
     fields = offered["preview_order"]["function"]["parameters"]["properties"]
@@ -219,7 +266,6 @@ def test_multi_turn_order_stops_at_the_preview(web: FakeWeb, model: ScriptedMode
         use("add_to_cart", dish_id="D0001", quantity=2, mode="set"),
         AIMessage("Now two."),
         use("preview_order", acknowledged_total=9999, cart_version=1),
-        AIMessage("Here is your total."),
     ]
 
     async def run() -> list[dict[str, Any]]:
@@ -235,7 +281,8 @@ def test_multi_turn_order_stops_at_the_preview(web: FakeWeb, model: ScriptedMode
     assert adds[1]["max_total"] == 300 and adds[1]["max_eta_minutes"] == 40
     # The model's attempt to consent for the user was removed.
     assert web.posted("/api/orders/preview") == [{"max_total": 300}]
-    assert {e["type"] for e in events} == {"tool_call", "tool_result", "cart", "token", "done"}
+    kinds = {"tool_call", "tool_result", "cart", "token", "done", "confirmation_required"}
+    assert {e["type"] for e in events} == kinds
     assert "confirmation_id" not in json.dumps(events)
     assert "confirmation_id" not in str(model.seen[-1])
 
@@ -731,8 +778,12 @@ def test_chats_survive_a_restart_without_tokens(
         ).fetchall():
             saved += bytes(blob or b"")
     assert b"a mild dosa" in saved
-    for secret in (b"tw_asha", KEY.encode(), b"Bearer", b"conf_"):
+    for secret in (b"tw_asha", KEY.encode(), b"Bearer"):
         assert secret not in saved
+    # The paused question keeps the confirmation id, to place the order after a
+    # restart. Neither the model nor the chat history ever gets it.
+    assert "conf_" not in str(model.seen)
+    assert "conf_" not in json.dumps(history)
 
 
 def test_one_reply_at_a_time_per_chat_across_instances(database: str) -> None:

@@ -1,6 +1,7 @@
 import { route } from "@/lib/api";
 import { requireSession } from "@/lib/auth/request";
 import { callGenie, conversationView, findConversation } from "@/lib/genie";
+import { pendingQuestion } from "@/lib/questions";
 
 export const GET = route(async (request, { params }: { params: Promise<{ id: string }> }) => {
   const { userId } = await requireSession(request);
@@ -12,6 +13,6 @@ export const GET = route(async (request, { params }: { params: Promise<{ id: str
     { signal: AbortSignal.timeout(30_000) },
   );
   const { messages } = await response.json();
-  // Approval questions arrive with the confirmation steps (issue 14).
-  return Response.json({ ...conversationView(conversation), messages, pending: null });
+  const pending = await pendingQuestion(userId, conversation.id);
+  return Response.json({ ...conversationView(conversation), messages, pending });
 });

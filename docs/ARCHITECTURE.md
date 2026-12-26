@@ -84,6 +84,24 @@ flowchart TD
     tools -->|asks to allow non-veg or an allergen| respond
     respond["<b>respond</b><br/>Send the reply"]
     respond --> done([Done])
+
+    tools -->|previewed, or asked to cancel| open_gate
+    open_gate["<b>open_gate</b><br/>Open the question and show it"]
+    open_gate --> wait_for_answer
+    open_gate -->|could not ask| done
+    wait_for_answer["<b>wait_for_answer</b><br/>interrupt(): pause until the user replies"]
+    wait_for_answer -->|yes to consent| give_consent
+    wait_for_answer -->|yes to order| place
+    wait_for_answer -->|yes to cancel| cancel
+    wait_for_answer -->|no, or anything else| close_gate
+    give_consent["<b>give_consent</b><br/>Record it, then preview again"]
+    give_consent --> open_gate
+    give_consent -->|failed| done
+    place["<b>place</b><br/>Record approval, call place_order"] --> done
+    cancel["<b>cancel</b><br/>Call cancel_order"] --> done
+    close_gate["<b>close_gate</b><br/>Close the question"]
+    close_gate -->|anything else| load_context
+    close_gate -->|no| done
 ```
 
 | Node | What it does |
@@ -92,8 +110,15 @@ flowchart TD
 | `agent` | Sends the recent messages to the model. This is the only node that calls it |
 | `tools` | Removes anything the model may not send, adds the user's stated limits, runs the calls one at a time |
 | `respond` | Sends the final text to the web app |
+| `open_gate` | Opens an approval question and writes the summary from the preview's data |
+| `wait_for_answer` | Only pauses and reads the reply, so resuming repeats nothing |
+| `give_consent`, `place`, `cancel` | The calls that change something. None is retried |
+| `close_gate` | Drops the question. Anything but a no is then answered as usual |
 
-Confirmation and placing an order are not in the graph yet (issue 14).
+Ordering (issue 14, D29) is in `ordering.py`. A yes is a button or a whole reply
+from a short list, so "yes but make it two" orders nothing. A button must name
+the waiting question; a stale one is refused without resuming the graph. A typed
+answer is refused if it arrived before the question opened, or names another one.
 
 - The web app checks that the user owns the chat, then sends a 15-minute Genie
   token and the service key. The agent asks `/api/internal/genie/context` whose

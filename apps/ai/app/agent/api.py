@@ -8,7 +8,7 @@ import secrets
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, AsyncExitStack
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import httpx
 from fastapi import APIRouter, Header, Request
@@ -18,11 +18,15 @@ from langchain_core.messages import HumanMessage
 from langchain_core.tracers import LangChainTracer
 from langchain_mcp_adapters.sessions import StreamableHttpConnection
 from langchain_mcp_adapters.tools import load_mcp_tools
+from langgraph.types import Command
 from langsmith import Client
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.agent.graph import RECURSION_LIMIT, RunContext, build_graph
+from app.agent import ordering
+from app.agent.graph import RECURSION_LIMIT, build_graph
 from app.agent.memory import ChatBusy, Memory
+from app.agent.ordering import button_matches, typed_reply_matches
+from app.agent.state import RunContext
 from app.config import Settings
 
 logger = logging.getLogger(__name__)
@@ -47,10 +51,23 @@ class Genie:
 
 
 class ChatRequest(BaseModel):
+    """A message, or a button press that names the question it answers."""
+
     model_config = ConfigDict(extra="forbid")
 
     conversation_id: str = Field(min_length=1)
-    message: str = Field(min_length=1, max_length=2000)
+    message: str | None = Field(default=None, min_length=1, max_length=2000)
+    action: Literal["consent", "confirm", "reject"] | None = None
+    # Needed with an action. Optional with a message: the question on screen.
+    question_id: str | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def one_of_the_two(self) -> "ChatRequest":
+        if (self.message is None) == (self.action is None):
+            raise ValueError("Send either a message or an action")
+        if self.action is not None and self.question_id is None:
+            raise ValueError("An action needs its question_id")
+        return self
 
 
 class Refused(Exception):
@@ -136,6 +153,16 @@ async def run_context(
         response.raise_for_status()
         return dict(response.json())
 
+    async def web(
+        method: str, path: str, body: dict[str, Any] | None
+    ) -> tuple[bool, dict[str, Any]]:
+        try:
+            response = await genie.web.request(method, path, headers=internal, json=body)
+            return response.is_success, dict(response.json())
+        except (httpx.HTTPError, ValueError) as error:
+            logger.error("genie: a call to the web app failed (%s)", type(error).__name__)
+            return False, {"code": "internal_error", "message": "Twiggy did not answer."}
+
     return RunContext(
         str(chat["user"]["id"]),
         {tool.name: tool for tool in tools},
@@ -145,6 +172,7 @@ async def run_context(
         allowed_allergens=chat["allowed_allergens"],
         allow_allergens=allow_allergens,
         blocked_dishes=blocked_dishes,
+        web=web,
     )
 
 
@@ -155,14 +183,18 @@ async def chat(
     authorization: Annotated[str, Header()] = "",
     x_service_key: Annotated[str, Header()] = "",
 ) -> Any:
+    # Taken first: an answer sent before a question existed must not answer it.
+    received = ordering.now()
     genie: Genie = request.app.state.genie
     # Holds the chat's lock and connections until the reply has been sent.
     resources = AsyncExitStack()
-    message = PASTED_TOKEN.sub("[token removed]", body.message)
+    message = PASTED_TOKEN.sub("[token removed]", body.message or "")
     try:
         chat = await authorise(genie, authorization, x_service_key, body.conversation_id)
         context = await run_context(genie, authorization, x_service_key, chat)
         memory = await resources.enter_async_context(genie.open_memory(body.conversation_id))
+        graph = build_graph(genie.model, memory.checkpointer, memory.store)
+        state = await graph.aget_state(thread(body.conversation_id))
     except Refused as refused:
         return refused.response
     except ChatBusy:
@@ -174,18 +206,34 @@ async def chat(
         body_ = {"code": "internal_error", "message": "Genie is not available right now"}
         return JSONResponse(body_, status_code=500)
 
+    # Paused on a question: what arrives now is its answer.
+    waiting = "wait_for_answer" in state.next
+    reply = {"action": body.action} if body.action else {"message": message}
+    gate = state.values.get("gate") or {}
+    if body.action is not None:
+        stale = not (waiting and button_matches(gate, body.action, body.question_id or ""))
+        old = "That button is out of date. Nothing was ordered."
+    else:
+        stale = waiting and not typed_reply_matches(gate, body.question_id, received)
+        old = "That reply was for an earlier question. Nothing was ordered."
+
     async def stream() -> AsyncIterator[str]:
         try:
-            graph = build_graph(genie.model, memory.checkpointer, memory.store)
-            async for data in graph.astream(
-                {"messages": [HumanMessage(message)]},
-                traced(genie, body.conversation_id),
-                context=context,
-                stream_mode="custom",
-                # Saved after every step, so a cut-off request loses as little as possible.
-                durability="sync",
-            ):
-                yield event(data)
+            if stale:
+                # Not passed to the graph, so the question on screen stays open.
+                yield event(
+                    {"type": "error", "error": {"code": "question_invalid", "message": old}}
+                )
+            else:
+                async for data in graph.astream(
+                    Command(resume=reply) if waiting else {"messages": [HumanMessage(message)]},
+                    traced(genie, body.conversation_id),
+                    context=context,
+                    stream_mode="custom",
+                    # Saved after every step, so a cut-off request loses as little as possible.
+                    durability="sync",
+                ):
+                    yield event(data)
         except Exception as error:
             logger.error("genie: reply failed (%s)", type(error).__name__)
             failed = "Something went wrong. Check your cart before trying again."
