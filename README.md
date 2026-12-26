@@ -45,6 +45,10 @@ uvicorn app.main:app --reload --port 8000   # http://localhost:8000/health
 The web health endpoint only reports that the app is running. The Python one
 also reports `"database": "ok"` once its connection string works.
 
+To chat with Genie locally, also set `GOOGLE_API_KEY` and the same
+`INTERNAL_SERVICE_KEY` in `apps/ai/.env` and `apps/web/.env`, then create the
+agent's tables once from `apps/ai` with `python -m app.agent.memory`.
+
 ## API reference
 
 [`docs/API.md`](docs/API.md) shows the input and output of every endpoint and

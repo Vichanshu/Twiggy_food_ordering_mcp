@@ -951,6 +951,23 @@ Cancel an order that is still `PLACED` or `ACCEPTED`. No body.
 
 ## Internal (used only by the Genie agent)
 
+### `GET /api/internal/genie/context`
+
+The user and conversation that the Genie token belongs to, so the agent can refuse any other conversation.
+
+**Auth:** internal. **Success:** 200. **Errors:** `unauthorized`, `forbidden`.
+
+**Output**
+
+```json
+{
+  "user": {
+    "id": "user_01"
+  },
+  "conversation_id": "conv_01"
+}
+```
+
 ### `POST /api/internal/orders/consent`
 
 Record that the user accepted a total above ₹2,000. Both values must match the current cart. Bound to the user, cart version, profile version and total. Valid for 10 minutes.
@@ -1018,7 +1035,7 @@ Example request body:
 
 Start a conversation owned by the signed-in user. No body. `id` is made by the server; `title` is null until set; `created_at` is a time.
 
-**Auth:** session. **Success:** 201. **Errors:** `unauthorized`.
+**Auth:** session. **Success:** 201. **Errors:** `unauthorized`, `forbidden`.
 
 **Output**
 
@@ -1122,9 +1139,11 @@ The conversation's fields, plus `messages` (each `role` is `user` or `assistant`
 
 ### `POST /api/chat`
 
+Until issue 14, only messages are answered: a button press is `question_invalid`, and `pending` in a conversation is null. The reply text arrives as one `token` event. `rate_limited` also means the last message is still being answered.
+
 Send either a message or a button press. A press sends the `question_id` of the question on screen (see Approval questions below). The reply is a stream of server-sent events, and errors found before the stream starts use the normal error shape.
 
-**Auth:** session. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `not_found`, `question_invalid`, `question_expired`, `question_closed`, `cart_changed`, `total_changed`, `rate_limited`.
+**Auth:** session. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `forbidden`, `not_found`, `question_invalid`, `question_expired`, `question_closed`, `cart_changed`, `total_changed`, `rate_limited`.
 
 **Input**
 

@@ -6,8 +6,13 @@ from typing import Annotated
 import httpx
 from fastapi import APIRouter, Depends, FastAPI, Response
 from fastapi.responses import JSONResponse
+from langchain_core.language_models import BaseChatModel
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langsmith import Client
 
 from app import db
+from app.agent import api as agent_api
+from app.agent.memory import open_memory
 from app.config import Settings, get_settings
 from app.mcp.server import create_mcp_server
 
@@ -37,7 +42,29 @@ async def refuse_mcp_stream() -> Response:
     return Response(status_code=405, headers={"Allow": "POST, DELETE"})
 
 
-def create_app(settings: Settings, transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
+def gemini(settings: Settings) -> BaseChatModel:
+    return ChatGoogleGenerativeAI(
+        model=settings.genie_model,
+        # A placeholder keeps the service starting without a key; chats then fail.
+        api_key=settings.google_api_key.get_secret_value() or "not-configured",
+        timeout=30,
+        # The graph does its own waiting when the model is busy.
+        max_retries=1,
+    )
+
+
+def tracing(settings: Settings) -> Client | None:
+    key = settings.langsmith_api_key.get_secret_value()
+    if not settings.langsmith_tracing or not key:
+        return None
+    return Client(api_key=key, api_url=settings.langsmith_endpoint or None)
+
+
+def create_app(
+    settings: Settings,
+    transport: httpx.AsyncBaseTransport | None = None,
+    genie: agent_api.Genie | None = None,
+) -> FastAPI:
     # Tests pass a transport that answers in place of the web app.
     web = httpx.AsyncClient(base_url=settings.web_base_url, timeout=30, transport=transport)
     mcp_server = create_mcp_server(settings, web)
@@ -50,6 +77,14 @@ def create_app(settings: Settings, transport: httpx.AsyncBaseTransport | None = 
 
     app = FastAPI(title="Twiggy AI service", lifespan=lifespan)
     app.include_router(router)
+    app.include_router(agent_api.router)
+    app.state.genie = genie or agent_api.Genie(
+        settings,
+        web,
+        gemini(settings),
+        lambda chat: open_memory(settings.direct_url.get_secret_value(), chat),
+        tracing=tracing(settings),
+    )
     # Mounted last at the root so that /mcp is served as is, with no redirect to /mcp/.
     app.mount("/", mcp_app)
     return app

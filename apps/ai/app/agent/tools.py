@@ -1,0 +1,147 @@
+"""The MCP tools the Genie model may use, and the rules code applies to every call.
+
+The model proposes a call; this module decides what is actually sent.
+"""
+
+import asyncio
+import json
+import logging
+import re
+from typing import Any
+
+from langchain_core.messages import ToolCall
+from langchain_core.tools import BaseTool
+
+logger = logging.getLogger(__name__)
+
+# place_order and cancel_order need the user's approval, which code must check first.
+MODEL_TOOLS = (
+    "search_restaurants",
+    "get_menu",
+    "add_to_cart",
+    "view_cart",
+    "preview_order",
+    "track_order",
+)
+# Accepting a total above the consent limit is the user's decision, never the model's.
+HIDDEN_FIELDS = {"preview_order": ("acknowledged_total", "cart_version")}
+
+# Limits the user states are kept for the whole chat and added to later calls.
+LIMIT_FIELDS = {
+    "search_restaurants": ("diet", "exclude_allergens", "max_eta_minutes"),
+    "get_menu": ("diet", "exclude_allergens"),
+    "add_to_cart": ("diet", "exclude_allergens", "max_total", "max_eta_minutes"),
+    "preview_order": ("exclude_allergens", "max_total"),
+}
+
+TOOL_TIMEOUT_SECONDS = 35
+
+# reset empties the cart, so the user's own latest message has to ask for that.
+NEW_ORDER = re.compile(
+    r"\b(start over|start again|start afresh|new order|(clear|empty|reset) (my |the )?cart)\b",
+    re.IGNORECASE,
+)
+NEGATION = re.compile(r"\b(don'?t|do not|never)\b", re.IGNORECASE)
+
+
+def asks_for_new_order(message: str) -> bool:
+    return bool(NEW_ORDER.search(message)) and not NEGATION.search(message)
+
+
+def is_unstated_budget(value: Any, profile_budget: int | None, user_text: str) -> bool:
+    """The model copying the profile's budget into a hard limit the user never set."""
+    if value is None or value != profile_budget:
+        return False
+    return not re.search(rf"\b{value}\b", user_text.replace(",", ""))
+
+
+def schema_for_model(tool: BaseTool) -> dict[str, Any]:
+    """The tool's definition without the fields the model may not set."""
+    schema = tool.args_schema
+    assert isinstance(schema, dict)  # noqa: S101 - MCP tools always carry JSON schemas
+    hidden = HIDDEN_FIELDS.get(tool.name, ())
+    properties = {k: v for k, v in schema.get("properties", {}).items() if k not in hidden}
+    return {
+        "type": "function",
+        "function": {
+            "name": tool.name,
+            "description": tool.description,
+            "parameters": {**schema, "properties": properties},
+        },
+    }
+
+
+def merge_limits(limits: dict[str, Any], arguments: dict[str, Any]) -> dict[str, Any]:
+    """The newest number or diet wins. Excluded allergens only ever add up."""
+    merged = dict(limits)
+    for field in ("diet", "max_total", "max_eta_minutes"):
+        if arguments.get(field) is not None:
+            merged[field] = arguments[field]
+    excluded = set(limits.get("exclude_allergens", [])) | set(
+        arguments.get("exclude_allergens") or []
+    )
+    if excluded:
+        merged["exclude_allergens"] = sorted(excluded)
+    return merged
+
+
+def checked_arguments(
+    call: ToolCall,
+    limits: dict[str, Any],
+    user_messages: list[str],
+    profile_budget: int | None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """What to send for one call, and the chat's limits after it."""
+    name = call["name"]
+    hidden = HIDDEN_FIELDS.get(name, ())
+    arguments = {k: v for k, v in call["args"].items() if k not in hidden}
+
+    # The profile's budget only warns. max_total refuses the order.
+    if is_unstated_budget(arguments.get("max_total"), profile_budget, " ".join(user_messages)):
+        del arguments["max_total"]
+
+    if arguments.get("reset") and not asks_for_new_order(user_messages[-1]):
+        del arguments["reset"]
+    if arguments.get("reset"):
+        limits = {}
+
+    limits = merge_limits(limits, arguments)
+    for field in LIMIT_FIELDS.get(name, ()):
+        if field in limits:
+            arguments[field] = limits[field]
+    return arguments, limits
+
+
+async def call_tool(tool: BaseTool, arguments: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+    """Run one call, once. Returns the reply and whether it succeeded."""
+    try:
+        async with asyncio.timeout(TOOL_TIMEOUT_SECONDS):
+            message = await tool.ainvoke(
+                {"name": tool.name, "args": arguments, "id": "call", "type": "tool_call"}
+            )
+        text = "".join(block["text"] for block in message.content if block["type"] == "text")
+        reply: dict[str, Any] = json.loads(text)
+    except Exception as error:
+        # Only the type: the text could quote headers or arguments.
+        logger.error("genie: %s failed (%s)", tool.name, type(error).__name__)
+        return {"code": "internal_error", "message": "Twiggy did not answer."}, False
+    return reply, message.status != "error"
+
+
+def without_confirmation_id(reply: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in reply.items() if k != "confirmation_id"}
+
+
+def summarise(name: str, reply: dict[str, Any], ok: bool) -> str:
+    """One line for the tool trace shown to the user."""
+    if not ok:
+        return str(reply.get("message", "Failed"))
+    if name == "search_restaurants":
+        return f"{reply.get('total', 0)} restaurants found"
+    if name == "get_menu":
+        return f"{len(reply.get('dishes', []))} safe dishes"
+    if name in ("add_to_cart", "view_cart"):
+        return f"Cart: {len(reply.get('items', []))} items, Rs {reply.get('total', 0)}"
+    if name == "preview_order":
+        return f"Total Rs {reply.get('total', 0)}: {reply.get('status', '')}"
+    return "Done"

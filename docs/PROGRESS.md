@@ -213,3 +213,20 @@ since deleted. Messages arrived one at a time, but some streams then hung: 12 of
 110 on one network and 2 of 20 on a phone hotspot, both from the same computer.
 A similar stream from another host stalled 0 of 30 times, and 40 short requests
 to the Python service all succeeded. The cause is unknown.
+
+## Issue 13: Genie agent (2026-12-26)
+
+Conversations, `/api/chat` and the agent are built; see ARCHITECTURE. Tested with
+a scripted model against the real MCP server, and end to end with both services
+on a local database: search, add, preview and history worked, another user got
+404, and a second message during a reply got 429. No order can be placed yet.
+
+With the real model (`gemini-3.1-flash-lite`) on the Neon `dev` branch it
+searched, added, changed the quantity and previewed, and placed nothing when
+asked to. That run found the profile budget being sent as a hard limit, and a
+model call timing out; both are fixed. The timeout retry is covered by a test but
+has not happened again with the real model.
+
+Seen locally: replies took about 26 to 30 seconds, and one cart write failed once
+with a database transaction timeout (P2028) in the existing cart code. Not tested
+on Vercel.

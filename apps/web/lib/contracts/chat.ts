@@ -10,6 +10,11 @@ const conversation = z.strictObject({
 
 export const conversationResponse = conversation;
 
+export const genieContextResponse = z.strictObject({
+  user: z.strictObject({ id }),
+  conversation_id: id,
+});
+
 export const conversationListResponse = z.strictObject({
   conversations: z.array(conversation),
 });

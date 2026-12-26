@@ -5,6 +5,8 @@ httpx
 # langchain-mcp-adapters requires the 1.x MCP SDK.
 mcp>=1.28,<2
 langchain-mcp-adapters
+# The Gemini model the Genie agent uses.
+langchain-google-genai>=4
 langgraph
 langgraph-checkpoint-postgres
 psycopg[binary,pool]

@@ -89,6 +89,10 @@ Issue 12 (first deployment, D24) is deployed and checked. Production uses the
 Open risk: some streamed replies from Vercel stalled in testing (see PROGRESS).
 Settle it in issue 15, before the chat depends on streaming.
 
+Issue 13 (the Genie agent) is built on `feat/13-genie-agent`: chats, memory and
+ordering up to the preview (D26). Tried with the real model on the `dev` branch,
+not yet set up on production. Next is issue 14: consent, confirmation and placing.
+
 ## Open questions
 
 - Which city the evaluator's test user has when it adds D0001.

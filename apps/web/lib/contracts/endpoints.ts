@@ -259,6 +259,16 @@ export const endpoints: Endpoint[] = [
   },
 
   {
+    method: "get",
+    path: "/api/internal/genie/context",
+    summary: "Get the user and conversation of a Genie token",
+    auth: "internal",
+    status: 200,
+    response: chat.genieContextResponse,
+    mock: "genie-context",
+    errors: [AUTH, "forbidden"],
+  },
+  {
     method: "post",
     path: "/api/internal/orders/consent",
     summary: "Record consent for a total above 2,000 rupees",
@@ -289,7 +299,7 @@ export const endpoints: Endpoint[] = [
     status: 201,
     response: chat.conversationResponse,
     mock: "conversation",
-    errors: [AUTH],
+    errors: [AUTH, "forbidden"],
   },
   {
     method: "get",
@@ -321,7 +331,7 @@ export const endpoints: Endpoint[] = [
     response: chat.chatEvent,
     format: "sse",
     mock: "chat-events",
-    errors: [INPUT, AUTH, "not_found",
+    errors: [INPUT, AUTH, "forbidden", "not_found",
       "question_invalid",
       "question_expired",
       "question_closed",

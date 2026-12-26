@@ -248,3 +248,17 @@ serves the deployed apps. A `dev` branch copied from it serves local work.
 
 **Why:** It already had every migration and the dataset. Sharing one database
 would let local testing, or a migration reset, damage the live site.
+
+## D26. How the Genie agent works (2026-12-26)
+**Decision:** Approved by the owner.
+- Gemini 3.1 Flash-Lite, changeable with `GENIE_MODEL`.
+- The model is not offered `place_order`, `cancel_order` or consent fields.
+  Cancelling waits for the approval step of issue 14 (D22).
+- `reset` is sent only if the user's latest message asks for a new order (D20).
+- Stated limits are kept by code, so trimming the history cannot lose them.
+- One reply at a time per chat; a second gets `rate_limited`.
+- One chat screen with a "New chat" button (issue 15). Chats stay separate
+  underneath; the cart is shared.
+
+**Why:** Safety rules must not depend on the model or on a prompt, and a free
+model tier has tight limits.
