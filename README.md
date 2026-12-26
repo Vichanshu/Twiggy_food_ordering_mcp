@@ -142,6 +142,12 @@ cd apps/web && npm run lint && npm run typecheck && npm test && npm run build
 cd apps/ai && ruff check . && ruff format --check . && mypy && pytest
 ```
 
+To run every test with one command, none of which uses a language model:
+
+```bash
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres ./scripts/test.sh
+```
+
 ## Changing Python dependencies
 
 Edit `requirements.in`, then in `apps/ai`:

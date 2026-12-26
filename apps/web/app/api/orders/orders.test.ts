@@ -147,7 +147,34 @@ describe.skipIf(!testServerUrl)("orders", () => {
   }
 
   describe("preview and placement", () => {
-    test("places exactly what was previewed and empties the cart", async () => {
+    test("closing time stops adding and placing, by a fixed clock", async () => {
+    // 22:58 in India, two minutes before this restaurant closes.
+    const clock = new Date();
+    clock.setUTCHours(17, 28, 0, 0);
+    vi.stubEnv("ENFORCE_OPENING_HOURS", "true");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(clock);
+    await db.restaurant.update({ where: { id: "R1" }, data: { open_hours: "10:00-23:00" } });
+    try {
+      const { id, auth } = await user();
+      await add(auth);
+      const { confirmation_id } = await ready(auth);
+
+      // Three minutes on: closed, while the confirmation is still valid.
+      vi.setSystemTime(new Date(clock.getTime() + 3 * 60_000));
+
+      expect(await codeOf(placeWith(auth, confirmation_id))).toBe("restaurant_closed");
+      expect(await codeOf(call(addItem, auth, { dish_id: "PLAIN" }))).toBe("restaurant_closed");
+      expect(await codeOf(call(preview, auth, {}))).toBe("restaurant_closed");
+      expect(await ordersOf(id)).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+      vi.stubEnv("ENFORCE_OPENING_HOURS", "false");
+      await db.restaurant.update({ where: { id: "R1" }, data: { open_hours: "00:00-23:59" } });
+    }
+  });
+
+  test("places exactly what was previewed and empties the cart", async () => {
       const { id, auth } = await user();
       await add(auth, "PLAIN", 2, { max_total: 1000, exclude_allergens: ["egg"], diet: "veg" });
       const shown = await ready(auth);
