@@ -46,6 +46,19 @@ export const blockedDishesResponse = z.strictObject({
 
 export const allowNonvegResponse = z.strictObject({ allow_nonveg: z.literal(true) });
 
+export const openQuestionBody = z.discriminatedUnion("type", [
+  z.strictObject({
+    type: z.literal("consent"),
+    cart_version: z.number().int().nonnegative(),
+    total: rupees,
+  }),
+  z.strictObject({ type: z.literal("confirmation"), confirmation_id: id }),
+]);
+
+export const openQuestionResponse = z.strictObject({ question_id: id, expires_at: timestamp });
+
+export const closeQuestionResponse = z.strictObject({ closed: z.boolean() });
+
 export const conversationListResponse = z.strictObject({
   conversations: z.array(conversation),
 });

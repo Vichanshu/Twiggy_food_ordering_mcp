@@ -1025,6 +1025,44 @@ What this chat currently avoids and, with `dish_name`, up to 5 dishes of that na
 }
 ```
 
+### `POST /api/internal/genie/questions`
+
+Open an approval question for the token's chat, replacing any open one. It is bound to the user, the chat and the cart it asks about. A consent question needs a total above ₹2,000 that matches the cart. A confirmation question needs a preview of this user and chat that is unused and unexpired.
+
+**Auth:** internal. **Success:** 201. **Errors:** `validation_error`, `unauthorized`, `forbidden`, `cart_changed`, `total_changed`, `confirmation_invalid`, `confirmation_expired`, `confirmation_used`.
+
+**Input**
+
+```json
+{
+  "type": "confirmation",
+  "confirmation_id": "conf_01"
+}
+```
+
+**Output**
+
+```json
+{
+  "question_id": "question_01",
+  "expires_at": "2026-12-25T13:05:00+05:30"
+}
+```
+
+### `POST /api/internal/genie/questions/close`
+
+Close this chat's open question because the user said no or moved on. No body.
+
+**Auth:** internal. **Success:** 200. **Errors:** `unauthorized`, `forbidden`.
+
+**Output**
+
+```json
+{
+  "closed": true
+}
+```
+
 ### `POST /api/internal/orders/consent`
 
 Record that the user accepted a total above ₹2,000. Both values must match the current cart. Bound to the user, cart version, profile version and total. Valid for 10 minutes.

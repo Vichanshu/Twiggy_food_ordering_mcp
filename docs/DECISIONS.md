@@ -290,3 +290,18 @@ question that names them. It replaces "allergies have no exception" in D27.
 **Why:** The owner wants a user to be able to order a dish they ask for. Naming
 the allergen and requiring a yes keeps that a deliberate choice.
 
+## D29. How Genie orders and cancels (2026-12-26)
+**Decision:** Approved by the owner.
+- The model only previews or asks to cancel. Code writes the question, pauses the
+  graph with `interrupt()`, reads the answer and makes the change.
+- Approval is a button naming the waiting question, or a whole reply from a short
+  list of phrases. Anything else drops the question.
+- Questions are opened and closed by new internal endpoints that need the Genie
+  token and the service key. They are bound to the user, chat and cart.
+- The paused state keeps the confirmation id so that a restart can finish the
+  order. It is never given to the model or shown in the chat.
+- Cancelling has no question type in the schema, so its question lives only in
+  the chat's saved state and is answered by typing.
+
+**Why:** A model, or text it has read, must not be able to order or cancel.
+

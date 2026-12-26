@@ -33,7 +33,7 @@ import { deliveryPoint, etaMinutes, travelMinutes } from "@/lib/rules/eta";
 import { canCancel, orderTimeline } from "@/lib/rules/order-status";
 
 const CONFIRMATION_MINUTES = 5;
-const CONSENT_MINUTES = 10;
+export const CONSENT_MINUTES = 10;
 
 type Tx = Prisma.TransactionClient;
 type Problem = { code: ErrorCode; message: string };
@@ -41,7 +41,7 @@ type Problem = { code: ErrorCode; message: string };
 const minutesFromNow = (minutes: number) => new Date(Date.now() + minutes * 60_000);
 const unexpired = () => ({ gt: new Date() });
 
-const sum = (cart: Cart) =>
+export const sum = (cart: Cart) =>
   cart.items.reduce((total, item) => total + item.quantity * item.dish.price, 0);
 
 const linesOf = (cart: Cart) =>
@@ -85,7 +85,7 @@ function orderView(order: StoredOrder, now: Date) {
   };
 }
 
-function findCart(tx: Tx, userId: string): Promise<Cart | null> {
+export function findCart(tx: Tx, userId: string): Promise<Cart | null> {
   return tx.cart.findUnique({ where: { user_id: userId }, include: CART_CONTENTS });
 }
 
@@ -224,21 +224,7 @@ export async function previewOrder(identity: Identity, body: z.output<typeof pre
       data: { status: "closed" },
     });
 
-    // Never outlives the consent it depends on.
-    let expires = minutesFromNow(CONFIRMATION_MINUTES);
-    if (consentExpiry && consentExpiry < expires) expires = consentExpiry;
     const items = linesOf(cart);
-    const confirmation = await tx.orderConfirmation.create({
-      data: {
-        user_id: userId,
-        channel,
-        conversation_id: conversationId,
-        ...state,
-        snapshot: { restaurant, items, eta_minutes, address: profile.address },
-        expires_at: expires,
-      },
-    });
-
     const warnings: string[] = [];
     const { allowed_allergens } = await chatExceptions(tx, userId, conversationId);
     for (const { name, allergens } of items) {
@@ -253,6 +239,22 @@ export async function previewOrder(identity: Identity, body: z.output<typeof pre
     if (to.source === "city_centre") {
       warnings.push(`No location saved: delivery time is to the centre of ${profile.city}`);
     }
+
+    // Never outlives the consent it depends on.
+    let expires = minutesFromNow(CONFIRMATION_MINUTES);
+    if (consentExpiry && consentExpiry < expires) expires = consentExpiry;
+    const confirmation = await tx.orderConfirmation.create({
+      data: {
+        user_id: userId,
+        channel,
+        conversation_id: conversationId,
+        ...state,
+        // Warnings are kept so that a reloaded chat shows the same ones.
+        snapshot: { restaurant, items, eta_minutes, address: profile.address, warnings },
+        expires_at: expires,
+      },
+    });
+
     return {
       response: {
         status: "ready" as const,
@@ -320,7 +322,7 @@ export async function recordConsent(identity: Identity, body: z.output<typeof co
 }
 
 /** The confirmation, only if this user, channel and conversation made it. */
-async function findOwnConfirmation(tx: Tx, identity: Identity, id: string) {
+export async function findOwnConfirmation(tx: Tx, identity: Identity, id: string) {
   const confirmation = await tx.orderConfirmation.findFirst({
     where: {
       id,
