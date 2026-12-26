@@ -245,12 +245,14 @@ async def load_context(state: State, runtime: Runtime[RunContext]) -> State:
     return result
 
 
-async def stream_reply(model: Any, messages: list[AnyMessage], shown: list[str]) -> AIMessage:
-    """Ask once, sending the text on as it arrives and keeping it in `shown`."""
+async def stream_reply(
+    model: Any, messages: list[AnyMessage], shown: list[str], live: bool
+) -> AIMessage:
+    """Ask once. When live, send the text on as it arrives and keep it in `shown`."""
     write = get_stream_writer()
     reply: AIMessage | None = None
     async for chunk in model.astream(messages):
-        if text := str(chunk.text):
+        if live and (text := str(chunk.text)):
             shown.append(text)
             write({"type": "token", "text": text})
         reply = chunk if reply is None else reply + chunk
@@ -258,13 +260,15 @@ async def stream_reply(model: Any, messages: list[AnyMessage], shown: list[str])
     return reply
 
 
-async def ask_model(model: Any, messages: list[AnyMessage], shown: list[str]) -> AIMessage:
+async def ask_model(
+    model: Any, messages: list[AnyMessage], shown: list[str], live: bool
+) -> AIMessage:
     """Asking again is safe, as a model call changes nothing, but only while the
     user has seen none of the reply."""
     failures = 0
     for delay in RETRY_DELAYS:
         try:
-            return await stream_reply(model, messages, shown)
+            return await stream_reply(model, messages, shown, live)
         except ModelRateLimitError:
             if shown:
                 raise
@@ -275,7 +279,7 @@ async def ask_model(model: Any, messages: list[AnyMessage], shown: list[str]) ->
                 raise
             logger.warning("genie: model failed (%s), asking again", type(error).__name__)
         await asyncio.sleep(delay)
-    return await stream_reply(model, messages, shown)
+    return await stream_reply(model, messages, shown, live)
 
 
 def build_graph(
@@ -288,8 +292,10 @@ def build_graph(
         # The text of this reply that is already on the user's screen.
         shown: list[str] = []
         failed = ""
+        # With allergens allowed, text waits so it never shows without its label.
+        live = not runtime.context.allowed_allergens
         try:
-            reply = await ask_model(bound, messages_for_model(state), shown)
+            reply = await ask_model(bound, messages_for_model(state), shown, live)
         except ModelRateLimitError:
             failed = (
                 "I'm getting too many requests right now. Nothing was ordered. "
@@ -435,11 +441,8 @@ def build_graph(
     async def respond(state: State, runtime: Runtime[RunContext]) -> State:
         last = state["messages"][-1]
         text = str(last.text) or "Sorry, I have no answer for that."
-        results = [str(m.text) for m in state["messages"] if isinstance(m, ToolMessage)]
-        # Everything said this turn, including text the model sent before using a tool.
-        said = [str(m.text) for m in turns(state["messages"])[-1] if isinstance(m, AIMessage)]
         allowed = runtime.context.allowed_allergens
-        warning = rules.allergen_warning("\n".join([*said, text]), results, allowed)
+        warning = rules.turn_warning(state["messages"], allowed, text)
         # A streamed reply is on screen already; only the warning is left to send.
         rest = warning if last.additional_kwargs.get("shown") else text + warning
         if rest:

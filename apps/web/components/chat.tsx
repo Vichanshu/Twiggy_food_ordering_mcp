@@ -8,6 +8,8 @@ import { api, failure, message } from "@/lib/client";
 
 // Also picks up changes made by another MCP client, which shares this cart.
 const CART_POLL_MS = 5000;
+// How long to wait for a reply to start.
+const START_MS = 90_000;
 
 const TOOL_NAMES: Record<string, string> = {
   search_restaurants: "Searching restaurants",
@@ -40,16 +42,19 @@ export function Chat() {
   const sending = useRef(false);
   const bottom = useRef<HTMLDivElement>(null);
 
+  // A slow answer or a late event must not replace a newer cart.
+  const takeCart = useCallback((next: CartData) => {
+    setCart((current) => (current && next.version < current.version ? current : next));
+  }, []);
+
   const refreshCart = useCallback(async () => {
     try {
-      const next = await api<CartData>("/api/cart");
-      // A slow answer must not replace a newer cart.
-      setCart((current) => (current && next.version < current.version ? current : next));
+      takeCart(await api<CartData>("/api/cart"));
     } catch {
       // The next poll tries again.
     }
     setNow(Date.now());
-  }, []);
+  }, [takeCart]);
 
   const show = useCallback(async (id: string) => {
     setBusy(true);
@@ -82,6 +87,7 @@ export function Chat() {
       await show(latest.id);
     } catch (error) {
       setProblem(message(error));
+      setBusy(false);
     }
   }, [show]);
 
@@ -102,12 +108,24 @@ export function Chat() {
     };
   }, [openLatest, refreshCart]);
 
+  // Disables the buttons the moment the question expires.
+  useEffect(() => {
+    if (!question) return;
+    const asked = question.type === "consent_required" ? question : question.summary;
+    const timer = setTimeout(() => setNow(Date.now()), Date.parse(asked.expires_at) - Date.now());
+    return () => clearTimeout(timer);
+  }, [question]);
+
   // In braces: newer browsers return a value here, which React would call as a cleanup.
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
   }, [items, question]);
 
   async function newChat() {
+    // Nothing may be sent until the new chat exists, or it would go to the old one.
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
     try {
       const { id } = await api<{ id: string }>("/api/conversations", "POST");
       setChatId(id);
@@ -117,9 +135,12 @@ export function Chat() {
     } catch (error) {
       setProblem(message(error));
     }
+    sending.current = false;
+    setBusy(false);
   }
 
   // Never sends anything again by itself: a repeat could order twice.
+  // False only when the server refused the message, so it may be typed again.
   async function send(body: object, said: string) {
     if (!chatId || sending.current) return false;
     sending.current = true;
@@ -128,34 +149,48 @@ export function Chat() {
     const asked = question;
     setQuestion(null);
     setItems((current) => [...current, { kind: "user", text: said }]);
-    let accepted = false;
+    let refused = false;
+    const start = new AbortController();
+    const timer = setTimeout(() => start.abort(), START_MS);
     try {
       const response = await fetch("/api/chat", {
+        signal: start.signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ conversation_id: chatId, ...body }),
       });
-      if (!response.ok || !response.body) throw await failure(response);
-      accepted = true;
+      // The stream has its own stall check from here.
+      clearTimeout(timer);
+      if (!response.ok || !response.body) {
+        refused = true;
+        throw await failure(response);
+      }
       const finished = await readEvents(response.body, (event) => {
         setItems((current) => applyEvent(current, event));
         if (event.type === "consent_required" || event.type === "confirmation_required") {
           setQuestion(event);
           void refreshCart();
         }
-        if (event.type === "cart") setCart(event.cart);
+        if (event.type === "cart") takeCart(event.cart);
         if (event.type === "error") setProblem("Reload the chat to see where things stand.");
       });
-      if (!finished) setProblem("The reply stopped before it finished. Reload the chat to check.");
+      if (!finished) {
+        setProblem(
+          "The reply stopped before it finished. Reload the chat to check. " +
+            "If you were ordering, ask Genie to track your latest order before ordering again.",
+        );
+      }
     } catch (error) {
       setProblem(message(error));
       // Refused before anything ran, so the question is still open.
-      if (!accepted) setQuestion(asked);
+      if (refused) setQuestion(asked);
     }
-    await refreshCart();
+    clearTimeout(timer);
     sending.current = false;
     setBusy(false);
-    return accepted;
+    // Not awaited: a slow cart must not keep the screen locked.
+    void refreshCart();
+    return !refused;
   }
 
   async function submit(event: React.FormEvent) {
@@ -165,7 +200,8 @@ export function Chat() {
     setInput("");
     // Names the question on screen, so a late answer cannot take another one.
     const answering = question ? { question_id: question.question_id } : {};
-    if (!(await send({ message: text, ...answering }, text))) setInput(text);
+    // Put back only if nothing new has been typed meanwhile.
+    if (!(await send({ message: text, ...answering }, text))) setInput((now) => now || text);
   }
 
   // Labelled as the saved history will show it.
@@ -211,6 +247,15 @@ export function Chat() {
 
             {question && (
               <div className="flex flex-wrap items-center gap-2">
+                {/* Shown from the question itself, which may be newer than the text above. */}
+                {question.type === "confirmation_required" && (
+                  <p className="w-full text-sm">
+                    {question.summary.restaurant.name}:{" "}
+                    {question.summary.items
+                      .map((item) => `${item.quantity} × ${item.name}`)
+                      .join(", ")}
+                  </p>
+                )}
                 <button
                   type="button"
                   className="button button-primary"

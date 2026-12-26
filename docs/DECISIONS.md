@@ -309,6 +309,7 @@ the allergen and requiring a yes keeps that a deliberate choice.
 **Decision:** Approved by the owner.
 - One chat on screen with "New chat", and no sidebar (D26).
 - The model's text is streamed in `token` events. The event shape is unchanged.
+  A chat with allergens allowed gets whole replies, label included (D28).
 - The cart is polled every 5 seconds, which also shows changes made over MCP.
 - MCP tokens are created on the profile page and never stored by the browser.
 - Replies are shown as text. Only `**bold**` is formatted.

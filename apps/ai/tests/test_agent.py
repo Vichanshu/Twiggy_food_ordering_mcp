@@ -25,6 +25,7 @@ from langchain_core.messages import (
     HumanMessage,
     ToolMessage,
 )
+from langchain_core.messages.tool import tool_call_chunk
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.memory import InMemoryStore
@@ -229,7 +230,15 @@ class StreamingModel(ScriptedModel):
 
     async def _astream(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> Any:
         self.seen.append(messages)
-        for piece in self.script.pop(0):
+        reply = self.script.pop(0)
+        if isinstance(reply, AIMessage):
+            call = reply.tool_calls[0]
+            part = tool_call_chunk(
+                name=call["name"], args=json.dumps(call["args"]), id=call["id"], index=0
+            )
+            yield ChatGenerationChunk(message=AIMessageChunk(content="", tool_call_chunks=[part]))
+            return
+        for piece in reply:
             if isinstance(piece, Exception):
                 raise piece
             yield ChatGenerationChunk(message=AIMessageChunk(content=piece))
@@ -916,3 +925,37 @@ def test_one_reply_at_a_time_per_chat_across_instances(database: str) -> None:
             pass
 
     asyncio.run(run())
+
+
+def test_text_is_labelled_before_it_is_shown(web: FakeWeb) -> None:
+    dish = mock("menu")["dishes"][0]
+    web.allergens = list(dish["allergens"])
+    menu = use("get_menu", restaurant_id="R001")
+    model = StreamingModel(script=[menu, ["Try ", f"{dish['name']}."]])
+
+    async def run() -> list[str]:
+        async with Harness(web, model).client() as client:
+            events = await say(client, "what should I eat")
+        return [e["text"] for e in events if e["type"] == "token"]
+
+    texts = asyncio.run(run())
+    # With allergens allowed the reply is sent whole, never ahead of its label.
+    assert len(texts) == 1
+    assert f"- {dish['name']}: " in texts[0]
+
+
+def test_dishes_named_before_a_question_are_labelled(web: FakeWeb, model: ScriptedModel) -> None:
+    dish = mock("menu")["dishes"][0]
+    web.allergens = list(dish["allergens"])
+    ask = use("ask_to_cancel_order", order_id="ord_01")
+    ask.content = f"You may like {dish['name']}."
+    model.script = [use("get_menu", restaurant_id="R001"), ask]
+
+    async def run() -> str:
+        async with Harness(web, model).client() as client:
+            events = await say(client, "cancel my order")
+        return "".join(e["text"] for e in events if e["type"] == "token")
+
+    text = asyncio.run(run())
+    assert f"- {dish['name']}: " in text
+    assert "Cancel order" in text

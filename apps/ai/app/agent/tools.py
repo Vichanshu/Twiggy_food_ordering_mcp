@@ -9,7 +9,7 @@ import logging
 import re
 from typing import Any
 
-from langchain_core.messages import ToolCall
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolCall, ToolMessage
 from langchain_core.tools import BaseTool
 
 logger = logging.getLogger(__name__)
@@ -192,3 +192,12 @@ def summarise(name: str, reply: dict[str, Any], ok: bool) -> str:
     if name == "preview_order":
         return f"Total Rs {reply.get('total', 0)}: {reply.get('status', '')}"
     return "Done"
+
+
+def turn_warning(messages: list[AnyMessage], allowed: list[str], reply: str = "") -> str:
+    """The allergen label for all Genie has said since the user last spoke."""
+    spoke = [i for i, m in enumerate(messages) if isinstance(m, HumanMessage)]
+    this_turn = messages[spoke[-1] if spoke else 0 :]
+    said = [str(m.text) for m in this_turn if isinstance(m, AIMessage)]
+    results = [str(m.text) for m in messages if isinstance(m, ToolMessage)]
+    return allergen_warning("\n".join([*said, reply]), results, allowed)

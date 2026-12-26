@@ -144,7 +144,8 @@ answer is refused if it arrived before the question opened, or names another one
 - A Postgres advisory lock allows one reply at a time per chat, on any instance.
 
 A model call that fails is asked again only while the user has seen none of the
-reply. The chat lock is released even if the browser leaves mid-reply.
+reply. The chat lock is released even if the browser leaves mid-reply. A chat with
+allergens allowed is not streamed, so no dish appears before its label.
 
 ## Screens
 
