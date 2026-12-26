@@ -263,3 +263,10 @@ Seen locally: the database timeout (P2028) from issue 14 failed several cart
 writes, one preview and one placement. The transaction limit was then raised
 from 5 to 15 seconds (waiting to start: 2 to 10 seconds). The stall notice is
 covered by unit tests only. Not tested on Vercel.
+
+## Issue 24: commerce and MCP regression tests (2026-12-26)
+
+The suite grew with each issue and already covered the listed cases. Added: an
+order refused after closing time under a fixed clock, and `scripts/test.sh` to
+run both suites. Tests use a throwaway local Postgres, not a Neon branch. None
+calls a language model; the evaluation (issue 18) is separate.
