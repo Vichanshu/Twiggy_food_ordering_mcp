@@ -79,10 +79,15 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
 
 ## Next
 
-Issue 12 (first deployment, D24). The repository is prepared on
-`chore/12-deploy-setup`. The production database is ready (the `production`
-branch; local work uses `dev`, D25). Then: create the two
-Vercel projects, and check the public URL, including streaming and start-up time.
+Issue 12 (first deployment, D24) is deployed and checked. Production uses the
+`production` database branch; local work uses `dev` (D25).
+
+- Web app: `https://twiggy-web-two.vercel.app`
+- MCP server for clients: `https://twiggy-web-two.vercel.app/mcp`
+- Python service: `https://twiggy-ai-sooty.vercel.app`
+
+Open risk: some streamed replies from Vercel stalled in testing (see PROGRESS).
+Settle it in issue 15, before the chat depends on streaming.
 
 ## Open questions
 

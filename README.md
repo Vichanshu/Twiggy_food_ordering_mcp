@@ -55,6 +55,10 @@ MCP tool, and marks what is not built yet.
 Eight tools at `/mcp`: `search_restaurants`, `get_menu`, `add_to_cart`,
 `view_cart`, `preview_order`, `place_order`, `track_order` and `cancel_order`.
 
+The deployed server is `https://twiggy-web-two.vercel.app/mcp`, and test tokens
+come from `https://twiggy-web-two.vercel.app/api/eval/token` with the request
+below. To run it yourself instead:
+
 Run both apps (see Setup), with `WEB_BASE_URL` in `apps/ai/.env` set to the web
 app's address. Then get a token for a new test user:
 

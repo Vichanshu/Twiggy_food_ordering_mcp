@@ -34,6 +34,9 @@ new connection points, such as the LangGraph saver, must do the same.
 Two Vercel projects from this repository, both in Singapore (`sin1`, next to the
 database). Merging to `main` deploys both. Migrations are run by hand.
 
+The web app is `https://twiggy-web-two.vercel.app` (MCP clients use its `/mcp`)
+and the Python service is `https://twiggy-ai-sooty.vercel.app`.
+
 | Project root | Environment variables |
 |---|---|
 | `apps/web` | `DATABASE_URL` (pooled), `AI_SERVICE_URL`, `INTERNAL_SERVICE_KEY`, `ENFORCE_OPENING_HOURS=false` |
