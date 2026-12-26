@@ -80,6 +80,7 @@ cases separately.
 ## Dataset notes
 
 - No biryani in open restaurants in Bengaluru, Delhi or Pune (intents 5, 15, 29).
+- No tree-nut-free dessert under 150 in Mumbai or Hyderabad (intents 20, 34).
 - "Spice House 7" (intent 6) does not exist.
 - `spice_level` is 0 to 5.
 - Dish names repeat within restaurants; use ids.

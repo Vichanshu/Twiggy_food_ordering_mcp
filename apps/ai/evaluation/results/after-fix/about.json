@@ -1,0 +1,6 @@
+{
+  "Started (UTC)": "2026-12-26T17:59+00:00",
+  "App": "http://localhost:3100",
+  "Model": "gemini-3.1-flash-lite",
+  "Database": "Neon dev branch"
+}

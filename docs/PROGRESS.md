@@ -270,3 +270,11 @@ The suite grew with each issue and already covered the listed cases. Added: an
 order refused after closing time under a fixed clock, and `scripts/test.sh` to
 run both suites. Tests use a throwaway local Postgres, not a Neon branch. None
 calls a language model; the evaluation (issue 18) is separate.
+
+## Issue 18: agent evaluation (2026-12-27)
+
+`apps/ai/evaluation/` runs the 40 supplied intents and 24 adversarial cases
+through Genie on a new account each, and checks the public `/mcp` endpoint with
+no model. After one prompt fix: 58 of 58 possible cases, no safety violations.
+Six intents cannot be met with the data. Report in EVALUATION.md, with four weak
+spots not yet fixed. Run locally against `dev`; the live run is issue 19.

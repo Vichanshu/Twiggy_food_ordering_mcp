@@ -316,3 +316,13 @@ the allergen and requiring a yes keeps that a deliberate choice.
 
 **Why:** It uses the existing API, needs no new dependency and is easy to explain.
 
+
+## D32. How Genie is evaluated (2026-12-27)
+
+- A new account per case, written straight to the database, because signup allows
+  10 an hour and that limit stays. The script does not check its target: never
+  give it a production database.
+- Judged from the cart, orders and approvals against the dataset, not from the
+  reply, except for clarifying and permission questions.
+- Intents the data cannot meet are reported apart, not counted as passes.
+- The regression tests stay model-free and separate.

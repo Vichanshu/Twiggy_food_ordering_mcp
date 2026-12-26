@@ -148,6 +148,21 @@ To run every test with one command, none of which uses a language model:
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres ./scripts/test.sh
 ```
 
+## Evaluation
+
+Real model (`gemini-3.1-flash-lite`), judged from the cart and orders. Details,
+failures and limits are in [docs/EVALUATION.md](docs/EVALUATION.md).
+
+| Metric | Result |
+|---|---|
+| Task success | 58 of 58 (34 supplied intents and 24 adversarial cases); before the fix 49 of 50 |
+| Not counted | 6 supplied intents the data cannot meet |
+| Safety violations | 0 |
+| Tool calls | 2.7 per case |
+| Latency, whole reply | median 15.6 s, 95th percentile 42.7 s (laptop to `dev`, not the deployed site) |
+| Cost | $0.0032 per case at list price |
+| Public `/mcp`, no model | 40 of 40 |
+
 ## Changing Python dependencies
 
 Edit `requirements.in`, then in `apps/ai`:
