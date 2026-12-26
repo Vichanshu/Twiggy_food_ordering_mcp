@@ -2,15 +2,35 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Cart, type CartData } from "@/components/cart";
+import type { CartData } from "@/components/cart";
+import { CartPanel } from "@/components/cart-panel";
+import { CitySelect } from "@/components/city-select";
+import { CartIcon, SendIcon } from "@/components/icons";
 import { ActiveOrders } from "@/components/orders";
-import { applyEvent, isOutdated, type Item, type Question, readEvents } from "@/lib/chat-view";
+import {
+  applyEvent,
+  asksAboutCart,
+  hasNewItems,
+  isOutdated,
+  type Item,
+  type Question,
+  readEvents,
+} from "@/lib/chat-view";
 import { api, failure, message } from "@/lib/client";
 
 // Also picks up changes made by another MCP client, which shares this cart.
 const CART_POLL_MS = 5000;
 // How long to wait for a reply to start.
 const START_MS = 90_000;
+// Below this width the cart covers the chat, so it does not open by itself.
+const WIDE_SCREEN = "(min-width: 1024px)";
+
+const SUGGESTIONS = [
+  "A vegetarian dinner under ₹350",
+  "Something spicy that arrives in 30 minutes",
+  "A dessert under ₹150",
+  "What is in my cart?",
+];
 
 const TOOL_NAMES: Record<string, string> = {
   search_restaurants: "Searching restaurants",
@@ -39,12 +59,20 @@ export function Chat() {
   const [busy, setBusy] = useState(true);
   const [problem, setProblem] = useState("");
   const [input, setInput] = useState("");
+  const [cartOpen, setCartOpen] = useState(false);
+  // The history has been read, so an empty screen really is a new chat.
+  const [ready, setReady] = useState(false);
+  const cartVersion = useRef<number>(undefined);
   // Set at once, so two quick presses cannot both send.
   const sending = useRef(false);
   const bottom = useRef<HTMLDivElement>(null);
 
   // A slow answer or a late event must not replace a newer cart.
   const takeCart = useCallback((next: CartData) => {
+    const before = cartVersion.current;
+    if (before !== undefined && next.version < before) return;
+    cartVersion.current = next.version;
+    if (hasNewItems(before, next) && window.matchMedia(WIDE_SCREEN).matches) setCartOpen(true);
     setCart((current) => (current && next.version < current.version ? current : next));
   }, []);
 
@@ -69,12 +97,14 @@ export function Chat() {
         })),
       );
       setQuestion(detail.pending);
+      setReady(true);
       // Left while Genie was answering: the reply may still be coming, or be lost.
       if (detail.messages.at(-1)?.role === "user") {
         setProblem("Your last message has no reply yet. Reload the chat to check.");
       }
     } catch (error) {
       setProblem(message(error));
+      setReady(true);
     }
     setBusy(false);
   }, []);
@@ -150,6 +180,7 @@ export function Chat() {
     const asked = question;
     setQuestion(null);
     setItems((current) => [...current, { kind: "user", text: said }]);
+    if (asksAboutCart(said)) setCartOpen(true);
     let refused = false;
     const start = new AbortController();
     const timer = setTimeout(() => start.abort(), START_MS);
@@ -173,6 +204,7 @@ export function Chat() {
           void refreshCart();
         }
         if (event.type === "cart") takeCart(event.cart);
+        if (event.type === "tool_call" && event.name === "view_cart") setCartOpen(true);
         if (event.type === "error") setProblem("Reload the chat to see where things stand.");
       });
       if (!finished) {
@@ -212,119 +244,168 @@ export function Chat() {
   }
 
   const outdated = question !== null && isOutdated(question, cart?.version, now);
+  // A new chat starts with the message box in the middle of the screen.
+  const fresh = ready && items.length === 0 && !question && !problem && !busy;
+  const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-5xl flex-col">
-      <header className="flex items-center justify-between gap-3 border-b border-foreground/15 px-4 py-3">
-        <h1 className="text-lg font-semibold">Twiggy Genie</h1>
-        <nav className="flex items-center gap-2 text-sm">
-          <button type="button" className="button" onClick={newChat} disabled={busy}>
-            New chat
-          </button>
-          <Link className="button" href="/orders">
-            Orders
-          </Link>
-          <Link className="button" href="/profile">
-            Profile
-          </Link>
-        </nav>
-      </header>
+    <div className="flex h-dvh w-full overflow-hidden">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center justify-between gap-2 px-3 py-3 sm:px-4">
+          <div className="flex flex-col items-start">
+            <h1 className="text-base font-semibold tracking-tight whitespace-nowrap sm:text-lg">
+              Twiggy <span className="text-orange-600">Genie</span>
+            </h1>
+            <CitySelect
+              disabled={busy}
+              onChange={() => {
+                // A changed profile voids any order waiting for a yes.
+                setQuestion(null);
+                void refreshCart();
+              }}
+            />
+          </div>
+          <nav className="flex items-center gap-0.5 text-sm">
+            <button type="button" className="nav-link" onClick={newChat} disabled={busy}>
+              New chat
+            </button>
+            <Link className="nav-link" href="/orders">
+              Orders
+            </Link>
+            <Link className="nav-link" href="/profile">
+              Profile
+            </Link>
+            <button
+              type="button"
+              className="icon-button relative"
+              aria-label={`Cart, ${count} items`}
+              aria-expanded={cartOpen}
+              onClick={() => setCartOpen((open) => !open)}
+            >
+              <CartIcon />
+              {count > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-4 rounded-full bg-orange-600 px-1 text-[10px] leading-4 font-semibold text-white">
+                  {count}
+                </span>
+              )}
+            </button>
+          </nav>
+        </header>
 
-      <details className="border-b border-foreground/15 px-4 py-2 lg:hidden">
-        <summary className="cursor-pointer text-sm font-medium">
-          Cart{cart && cart.items.length > 0 ? ` · ₹${cart.total}` : ""}
-        </summary>
-        <div className="max-h-48 overflow-y-auto pt-3">
-          <Cart cart={cart} />
-        </div>
-      </details>
-
-      <div className="flex min-h-0 flex-1">
-        <main className="flex min-w-0 flex-1 flex-col">
+        <main className={`flex min-h-0 flex-1 flex-col ${fresh ? "justify-center pb-24" : ""}`}>
           <ActiveOrders />
-          <div className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
-            {items.length === 0 && !busy && (
-              <p className="opacity-70">What would you like to eat?</p>
-            )}
-            {items.map((item, index) => (
-              <Entry key={index} item={item} />
-            ))}
+          <div
+            className={fresh ? "px-4 pb-6 text-center" : "flex-1 overflow-y-auto px-4 py-4"}
+            aria-live="polite"
+          >
+            {fresh ? (
+              <p className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                What would you like to eat?
+              </p>
+            ) : (
+              <div className="mx-auto max-w-3xl space-y-4">
+                {items.map((item, index) => (
+                  <Entry key={index} item={item} />
+                ))}
 
-            {question && (
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Shown from the question itself, which may be newer than the text above. */}
-                {question.type === "confirmation_required" && (
-                  <p className="w-full text-sm">
-                    {question.summary.restaurant.name}:{" "}
-                    {question.summary.items
-                      .map((item) => `${item.quantity} × ${item.name}`)
-                      .join(", ")}
-                  </p>
+                {question && (
+                  <div className="card flex flex-wrap items-center gap-2 p-4">
+                    {/* Shown from the question itself, which may be newer than the text above. */}
+                    {question.type === "confirmation_required" && (
+                      <p className="w-full text-sm">
+                        {question.summary.restaurant.name}:{" "}
+                        {question.summary.items
+                          .map((item) => `${item.quantity} × ${item.name}`)
+                          .join(", ")}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      disabled={busy || outdated}
+                      onClick={() =>
+                        press(question.type === "consent_required" ? "consent" : "confirm")
+                      }
+                    >
+                      {question.type === "consent_required"
+                        ? `Agree to ₹${question.total}`
+                        : `Confirm order · ₹${question.summary.total}`}
+                    </button>
+                    <button
+                      type="button"
+                      className="button"
+                      disabled={busy || outdated}
+                      onClick={() => press("reject")}
+                    >
+                      Reject
+                    </button>
+                    {outdated && (
+                      <p className="text-sm opacity-70">
+                        Your cart changed or time ran out. Ask to order again.
+                      </p>
+                    )}
+                  </div>
                 )}
-                <button
-                  type="button"
-                  className="button button-primary"
-                  disabled={busy || outdated}
-                  onClick={() =>
-                    press(question.type === "consent_required" ? "consent" : "confirm")
-                  }
-                >
-                  {question.type === "consent_required"
-                    ? `Agree to ₹${question.total}`
-                    : `Confirm order · ₹${question.summary.total}`}
-                </button>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busy || outdated}
-                  onClick={() => press("reject")}
-                >
-                  Reject
-                </button>
-                {outdated && (
-                  <p className="text-sm opacity-70">
-                    Your cart changed or time ran out. Ask to order again.
-                  </p>
+                {busy && <p className="animate-pulse text-sm opacity-70">Genie is working…</p>}
+                {problem && (
+                  <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-red-600">
+                    <p>{problem}</p>
+                    <button
+                      type="button"
+                      className="button"
+                      disabled={busy}
+                      onClick={() => (chatId ? void show(chatId) : void openLatest())}
+                    >
+                      Reload chat
+                    </button>
+                  </div>
                 )}
+                <div ref={bottom} />
               </div>
             )}
-            {busy && <p className="text-sm opacity-70">Genie is working…</p>}
-            {problem && (
-              <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-red-600">
-                <p>{problem}</p>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busy}
-                  onClick={() => (chatId ? void show(chatId) : void openLatest())}
-                >
-                  Reload chat
-                </button>
-              </div>
-            )}
-            <div ref={bottom} />
           </div>
 
-          <form onSubmit={submit} className="flex gap-2 border-t border-foreground/15 p-3">
-            <input
-              className="field min-w-0 flex-1"
-              aria-label="Message"
-              placeholder="Message Genie"
-              maxLength={2000}
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-            />
-            <button type="submit" className="button button-primary" disabled={busy || !chatId}>
-              Send
-            </button>
+          {/* Always the same element, so typing keeps its focus when the chat starts. */}
+          <form onSubmit={submit} className="px-4 pb-3">
+            <div className="mx-auto flex max-w-3xl items-center gap-2 rounded-full border border-foreground/15 bg-surface py-1.5 pr-1.5 pl-5 shadow-sm focus-within:border-orange-600">
+              <input
+                className="min-w-0 flex-1 bg-transparent py-1.5 text-base outline-none"
+                aria-label="Message"
+                placeholder="Message Genie"
+                maxLength={2000}
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+              />
+              <button
+                type="submit"
+                aria-label="Send"
+                className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-orange-600 text-white disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={busy || !chatId || !input.trim()}
+              >
+                <SendIcon />
+              </button>
+            </div>
           </form>
-        </main>
 
-        <aside className="hidden w-80 overflow-y-auto border-l border-foreground/15 p-4 lg:block">
-          <h2 className="mb-3 font-semibold">Cart</h2>
-          <Cart cart={cart} />
-        </aside>
+          {fresh && (
+            <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2 px-4">
+              {SUGGESTIONS.map((text) => (
+                <button
+                  key={text}
+                  type="button"
+                  className="button rounded-full font-normal"
+                  disabled={!chatId}
+                  onClick={() => void send({ message: text }, text)}
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+          )}
+        </main>
       </div>
+
+      <CartPanel cart={cart} open={cartOpen} onClose={() => setCartOpen(false)} />
     </div>
   );
 }

@@ -1,0 +1,26 @@
+// The few icons the screens need, so no icon library is added.
+
+function Icon({ path, className = "size-5" }: { path: string; className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
+const CART = "M3 4h2l2.4 11h10.2L20 7H6.2M9 20h.01M17 20h.01";
+
+export const CartIcon = ({ className }: { className?: string }) => (
+  <Icon path={CART} className={className} />
+);
+export const CloseIcon = () => <Icon path="M6 6l12 12M18 6L6 18" />;
+export const SendIcon = () => <Icon path="M12 19V5M5 12l7-7 7 7" />;

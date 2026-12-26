@@ -29,6 +29,19 @@ export function applyEvent(items: Item[], event: ChatEvent): Item[] {
   return items;
 }
 
+/** Whether a message is about the cart, so the cart is shown. */
+export function asksAboutCart(text: string) {
+  return /\b(cart|basket)\b/i.test(text);
+}
+
+/**
+ * Whether something was just put in the cart. `before` is the last version seen,
+ * or undefined on the first load.
+ */
+export function hasNewItems(before: number | undefined, cart: { version: number; items: unknown[] }) {
+  return cart.items.length > 0 && (before === undefined || cart.version > before);
+}
+
 /** A button for this question would now be refused, so it is not offered. */
 export function isOutdated(question: Question, cartVersion: number | undefined, now: number) {
   const asked = question.type === "consent_required" ? question : question.summary;
