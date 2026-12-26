@@ -874,7 +874,7 @@ Same shape as `POST /api/orders`.
 
 ### `GET /api/orders/{id}/events`
 
-Server-sent events. Each event's data is an order, sent when the status changes.
+Server-sent events. Each event's data is an order, sent at once and then when the status changes.
 
 **Auth:** session. **Success:** 200. **Errors:** `unauthorized`, `not_found`.
 
@@ -886,7 +886,30 @@ Server-sent events. Each event's data is an order, sent when the status changes.
 
 **Output**
 
-Same shape as `GET /api/orders/{id}`.
+The stream, in order:
+
+```text
+retry: 1000
+
+data: {"id":"...","status":"PLACED", ...}
+
+: waiting
+
+data: {"id":"...","status":"ACCEPTED", ...}
+```
+
+| Line | Meaning |
+|---|---|
+| `retry: 1000` | Sent first: reconnect one second after the stream ends |
+| `data: <order>` | The whole order on one line, the shape of `GET /api/orders/{id}`. No `event` or `id` fields |
+| `: waiting` | A comment sent while nothing changes, so proxies keep the connection open. Ignore it |
+
+- The order is read again every 3 seconds, so a cancellation from any client appears.
+- The stream ends after `DELIVERED` or `CANCELLED`. Close the `EventSource` then, or the browser reconnects.
+- Otherwise it ends after about 50 seconds, or when the session ends. Reconnecting sends the current order again; no events are replayed.
+- A browser should poll `GET /api/orders/{id}` while the stream is down, as `lib/order-watch.ts` does every 5 seconds.
+- A proxy in front must not buffer `text/event-stream`. The answer carries `X-Accel-Buffering: no`; Caddy streams it as it arrives.
+
 ### `POST /api/orders/{id}/cancel`
 
 Cancel an order that is still `PLACED` or `ACCEPTED`. No body.

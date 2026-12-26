@@ -278,3 +278,15 @@ through Genie on a new account each, and checks the public `/mcp` endpoint with
 no model. After one prompt fix: 58 of 58 possible cases, no safety violations.
 Six intents cannot be met with the data. Report in EVALUATION.md, with four weak
 spots not yet fixed. Run locally against `dev`; the live run is issue 19.
+
+## Issue 16: live order tracking and history (2026-12-27)
+
+Added the order event stream (format in API.md), a browser watcher that falls
+back to polling, a list of orders on their way above the chat, and the paginated
+`/orders` page. The endpoint was already in the API contract, so no contract
+changed, and there is no migration or new dependency.
+
+415 web tests, type check and lint pass. Checked in a browser on a production
+build against `dev`: an order placed over the API appeared without a reload,
+status changed live, and with `EventSource` blocked each order was polled once
+every 5 seconds. Not tested behind Caddy or on Vercel.

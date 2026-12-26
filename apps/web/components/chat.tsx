@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Cart, type CartData } from "@/components/cart";
+import { ActiveOrders } from "@/components/orders";
 import { applyEvent, isOutdated, type Item, type Question, readEvents } from "@/lib/chat-view";
 import { api, failure, message } from "@/lib/client";
 
@@ -220,6 +221,9 @@ export function Chat() {
           <button type="button" className="button" onClick={newChat} disabled={busy}>
             New chat
           </button>
+          <Link className="button" href="/orders">
+            Orders
+          </Link>
           <Link className="button" href="/profile">
             Profile
           </Link>
@@ -237,6 +241,7 @@ export function Chat() {
 
       <div className="flex min-h-0 flex-1">
         <main className="flex min-w-0 flex-1 flex-col">
+          <ActiveOrders />
           <div className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
             {items.length === 0 && !busy && (
               <p className="opacity-70">What would you like to eat?</p>
