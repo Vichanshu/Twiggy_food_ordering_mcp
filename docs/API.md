@@ -1234,7 +1234,7 @@ The conversation's fields, plus `messages` (each `role` is `user` or `assistant`
 
 ### `POST /api/chat`
 
-The reply text arrives as one `token` event. A typed answer to a question is refused, as `question_invalid` in the stream, if it arrived before the question opened or names another one. `rate_limited` also means the last message is still being answered.
+The reply text arrives in `token` events, piece by piece; join them in order. A typed answer to a question is refused, as `question_invalid` in the stream, if it arrived before the question opened or names another one. `rate_limited` also means the last message is still being answered.
 
 Send either a message or a button press. A press sends the `question_id` of the question on screen (see Approval questions below). The reply is a stream of server-sent events, and errors found before the stream starts use the normal error shape.
 

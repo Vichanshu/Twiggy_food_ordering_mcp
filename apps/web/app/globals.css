@@ -24,3 +24,19 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+@layer components {
+  .button {
+    @apply cursor-pointer rounded-lg border border-foreground/20 px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .button-primary {
+    @apply border-orange-600 bg-orange-600 text-white;
+  }
+  .label {
+    @apply flex flex-col gap-1 text-sm font-medium;
+  }
+  /* 16px stops phones zooming in on focus. */
+  .field {
+    @apply rounded-lg border border-foreground/20 bg-background px-3 py-2 text-base;
+  }
+}

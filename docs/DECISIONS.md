@@ -305,3 +305,13 @@ the allergen and requiring a yes keeps that a deliberate choice.
 
 **Why:** A model, or text it has read, must not be able to order or cancel.
 
+## D30. The web screens (2026-12-26)
+**Decision:** Approved by the owner.
+- One chat on screen with "New chat", and no sidebar (D26).
+- The model's text is streamed in `token` events. The event shape is unchanged.
+- The cart is polled every 5 seconds, which also shows changes made over MCP.
+- MCP tokens are created on the profile page and never stored by the browser.
+- Replies are shown as text. Only `**bold**` is formatted.
+
+**Why:** It uses the existing API, needs no new dependency and is easy to explain.
+
