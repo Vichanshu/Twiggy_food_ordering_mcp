@@ -22,6 +22,8 @@ class State(TypedDict, total=False):
     # An order or cancellation waiting for the user's answer, and that answer.
     gate: dict[str, Any] | None
     decision: str
+    # A question the web app may still show as open after it was dropped.
+    close_pending: bool
 
 
 @dataclass

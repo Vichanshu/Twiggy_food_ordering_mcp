@@ -117,7 +117,8 @@ flowchart TD
 
 Ordering (issue 14, D29) is in `ordering.py`. A yes is a button or a whole reply
 from a short list, so "yes but make it two" orders nothing. A button must name
-the waiting question; a stale one is refused without resuming the graph.
+the waiting question; a stale one is refused without resuming the graph. A typed
+answer is refused if it arrived before the question opened, or names another one.
 
 - The web app checks that the user owns the chat, then sends a 15-minute Genie
   token and the service key. The agent asks `/api/internal/genie/context` whose

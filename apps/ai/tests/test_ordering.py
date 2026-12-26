@@ -243,3 +243,91 @@ def test_a_waiting_question_survives_a_restart_and_is_answered_once(
     assert statuses in ([200, 200], [200, 429])
     assert web.steps.count("approve") == 1
     assert web.steps.count("place") == 1
+
+
+@pytest.mark.parametrize("answer", ["yes 2", "yes नहीं", "yes 👎", "yes?", "yes - not"])
+def test_extra_text_is_never_read_as_yes(web: FakeWeb, model: ScriptedModel, answer: str) -> None:
+    async def steps(client: httpx.AsyncClient) -> Any:
+        await preview(client, model)
+        await say(client, answer)
+
+    with_chat(web, model, steps)
+    assert "approve" not in web.steps
+
+
+def test_a_yes_sent_before_the_question_opened_does_not_answer_it(
+    web: FakeWeb, model: ScriptedModel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = [100.0]
+    monkeypatch.setattr("app.agent.ordering.now", lambda: clock[0])
+
+    async def steps(client: httpx.AsyncClient) -> Any:
+        await preview(client, model)
+        clock[0] = 99.0
+        early = await say(client, "yes")
+        assert "approve" not in web.steps
+        clock[0] = 101.0
+        await say(client, "yes")
+        return early
+
+    assert with_chat(web, model, steps)[0]["error"]["code"] == "question_invalid"
+    assert web.steps == PLACED
+
+
+def test_a_typed_yes_naming_another_question_is_refused(web: FakeWeb, model: ScriptedModel) -> None:
+    async def typed(client: httpx.AsyncClient, question_id: str) -> str:
+        body = {"conversation_id": "chat-1", "message": "yes", "question_id": question_id}
+        response = await client.post("/agent/chat", json=body, headers=headers(ASHA))
+        return response.text
+
+    async def steps(client: httpx.AsyncClient) -> Any:
+        await preview(client, model)
+        assert "question_invalid" in await typed(client, "question_old")
+        assert "approve" not in web.steps
+        await typed(client, "question_01")
+
+    with_chat(web, model, steps)
+    assert web.steps == PLACED
+
+
+def test_a_question_left_open_by_a_lost_reply_is_closed(web: FakeWeb, model: ScriptedModel) -> None:
+    web.open_reply = (500, {"code": "internal_error", "message": "Twiggy did not answer."})
+    web.close_status = 500
+
+    async def steps(client: httpx.AsyncClient) -> Any:
+        await preview(client, model)
+        await say(client, "hello")
+
+    with_chat(web, model, steps)
+    assert web.steps == ["preview", "open confirmation", "close", "close"]
+
+
+def test_a_failed_close_is_tried_again(web: FakeWeb, model: ScriptedModel) -> None:
+    web.close_status = 500
+
+    async def steps(client: httpx.AsyncClient) -> Any:
+        await preview(client, model)
+        await say(client, "no")
+        await say(client, "hello")
+        await say(client, "hello again")
+
+    with_chat(web, model, steps)
+    assert web.steps == ["preview", "open confirmation", "close", "close"]
+
+
+@pytest.mark.parametrize(
+    ("status_after", "said"),
+    [("CANCELLED", "is cancelled"), ("PREPARING", "was not cancelled")],
+)
+def test_a_refused_cancellation_reports_the_real_status(
+    web: FakeWeb, model: ScriptedModel, status_after: str, said: str
+) -> None:
+    web.cancel_reply = (409, {"code": "cancel_not_allowed", "message": "Too late."})
+
+    async def steps(client: httpx.AsyncClient) -> Any:
+        model.script = [use("ask_to_cancel_order", order_id="ord_01")]
+        await say(client, "cancel it")
+        web.order_status = status_after
+        return await say(client, "yes")
+
+    assert said in reply_text(with_chat(web, model, steps))

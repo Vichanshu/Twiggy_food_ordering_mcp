@@ -22,9 +22,10 @@ from langgraph.types import Command
 from langsmith import Client
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.agent import ordering
 from app.agent.graph import RECURSION_LIMIT, build_graph
 from app.agent.memory import ChatBusy, Memory
-from app.agent.ordering import button_matches
+from app.agent.ordering import button_matches, typed_reply_matches
 from app.agent.state import RunContext
 from app.config import Settings
 
@@ -57,14 +58,15 @@ class ChatRequest(BaseModel):
     conversation_id: str = Field(min_length=1)
     message: str | None = Field(default=None, min_length=1, max_length=2000)
     action: Literal["consent", "confirm", "reject"] | None = None
+    # Needed with an action. Optional with a message: the question on screen.
     question_id: str | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
     def one_of_the_two(self) -> "ChatRequest":
-        pressed = self.action is not None and self.question_id is not None
-        partly = self.action is not None or self.question_id is not None
-        if (self.message is None) != pressed or (partly and not pressed):
-            raise ValueError("Send either a message, or an action with its question_id")
+        if (self.message is None) == (self.action is None):
+            raise ValueError("Send either a message or an action")
+        if self.action is not None and self.question_id is None:
+            raise ValueError("An action needs its question_id")
         return self
 
 
@@ -181,6 +183,8 @@ async def chat(
     authorization: Annotated[str, Header()] = "",
     x_service_key: Annotated[str, Header()] = "",
 ) -> Any:
+    # Taken first: an answer sent before a question existed must not answer it.
+    received = ordering.now()
     genie: Genie = request.app.state.genie
     # Holds the chat's lock and connections until the reply has been sent.
     resources = AsyncExitStack()
@@ -205,15 +209,18 @@ async def chat(
     # Paused on a question: what arrives now is its answer.
     waiting = "wait_for_answer" in state.next
     reply = {"action": body.action} if body.action else {"message": message}
-    stale = body.action is not None and not (
-        waiting and button_matches(state.values["gate"], body.action, body.question_id or "")
-    )
+    gate = state.values.get("gate") or {}
+    if body.action is not None:
+        stale = not (waiting and button_matches(gate, body.action, body.question_id or ""))
+        old = "That button is out of date. Nothing was ordered."
+    else:
+        stale = waiting and not typed_reply_matches(gate, body.question_id, received)
+        old = "That reply was for an earlier question. Nothing was ordered."
 
     async def stream() -> AsyncIterator[str]:
         try:
             if stale:
                 # Not passed to the graph, so the question on screen stays open.
-                old = "That button is out of date. Nothing was ordered."
                 yield event(
                     {"type": "error", "error": {"code": "question_invalid", "message": old}}
                 )

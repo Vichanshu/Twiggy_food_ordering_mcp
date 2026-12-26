@@ -1234,7 +1234,7 @@ The conversation's fields, plus `messages` (each `role` is `user` or `assistant`
 
 ### `POST /api/chat`
 
-Until issue 14, only messages are answered: a button press is `question_invalid`, and `pending` in a conversation is null. The reply text arrives as one `token` event. `rate_limited` also means the last message is still being answered.
+The reply text arrives as one `token` event. A typed answer to a question is refused, as `question_invalid` in the stream, if it arrived before the question opened or names another one. `rate_limited` also means the last message is still being answered.
 
 Send either a message or a button press. A press sends the `question_id` of the question on screen (see Approval questions below). The reply is a stream of server-sent events, and errors found before the stream starts use the normal error shape.
 
@@ -1247,7 +1247,7 @@ Send either a message or a button press. A press sends the `question_id` of the 
 | `conversation_id` | string | yes |  |
 | `message` | string | one of | 1 to 2000 characters |
 | `action` | string | one of | `consent`, `confirm` or `reject` |
-| `question_id` | string | with `action` | From the question shown |
+| `question_id` | string | with `action` | From the question shown. Optional with `message` |
 
 Example request body:
 

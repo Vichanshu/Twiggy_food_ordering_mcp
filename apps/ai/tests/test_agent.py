@@ -88,6 +88,9 @@ class FakeWeb:
         self.place_reply: tuple[int, dict[str, Any]] = (201, mock("order"))
         self.order_status = "ACCEPTED"
         self.steps: list[str] = []
+        self.open_reply = (201, mock("question"))
+        self.close_status = 200
+        self.cancel_reply = (200, mock("order-cancelled"))
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
@@ -150,10 +153,12 @@ class FakeWeb:
             assert request.headers["x-service-key"] == KEY
         if path == "/api/internal/genie/questions":
             self.steps.append(f"open {json.loads(request.content)['type']}")
-            return httpx.Response(201, json=mock("question"))
+            status, reply = self.open_reply
+            return httpx.Response(status, json=reply)
         if path == "/api/internal/genie/questions/close":
             self.steps.append("close")
-            return httpx.Response(200, json={"closed": True})
+            status, self.close_status = self.close_status, 200
+            return httpx.Response(status, json={"closed": True})
         if path == "/api/internal/orders/consent":
             self.steps.append("consent")
             return httpx.Response(201, json=mock("consent"))
@@ -164,7 +169,8 @@ class FakeWeb:
         order = {**mock("order"), "status": self.order_status}
         if path.endswith("/cancel"):
             self.steps.append("cancel")
-            return httpx.Response(200, json=mock("order-cancelled"))
+            status, reply = self.cancel_reply
+            return httpx.Response(status, json=reply)
         return httpx.Response(200, json=order)
 
     def posted(self, path: str) -> list[dict[str, Any]]:

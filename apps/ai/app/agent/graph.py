@@ -215,6 +215,9 @@ async def load_context(state: State, runtime: Runtime[RunContext]) -> State:
                 context.allowed_allergens
             ),
         }
+    close_pending = state.get("close_pending", False)
+    if close_pending:
+        close_pending = not await ordering.close_question(context)
     ok, history = await context.call_web("GET", "/api/orders?limit=5", None)
     recent = [
         {"order_id": o["id"], "total": o["total"], "status": o["status"]}
@@ -231,6 +234,7 @@ async def load_context(state: State, runtime: Runtime[RunContext]) -> State:
     # The new message is last; an interrupted call can only be before it.
     repairs = unanswered_calls(earlier)
     result = State(context=json.dumps(facts), iterations=0, limits=limits, asked={}, gate=None)
+    result["close_pending"] = close_pending
     # An earlier write with a lost reply stays unresolved if the cart cannot be read.
     result["cart_unknown"] = not cart_read and state.get("cart_unknown", False)
     if repairs:

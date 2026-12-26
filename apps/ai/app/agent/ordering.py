@@ -7,6 +7,7 @@ pauses the graph, reads the answer and makes the call that changes something.
 """
 
 import re
+import time
 from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage
@@ -18,6 +19,10 @@ from app.agent import tools as rules
 from app.agent.state import RunContext, State
 
 QUESTIONS = "/api/internal/genie/questions"
+# Ignored around a typed answer. Digits, other scripts, emoji and "?" are not.
+PUNCTUATION = re.compile(r"[.,!'’*]")
+# Replaced in tests.
+now = time.time
 
 # The whole reply has to be one of these. "Yes, but make it two" is not.
 YES = {
@@ -48,7 +53,7 @@ def decide(kind: str, reply: dict[str, str]) -> str:
     """'yes', 'no' or 'other'. A button was already matched to its question."""
     if "action" in reply:
         return "no" if reply["action"] == "reject" else "yes"
-    words = " ".join(re.sub(r"[^a-z ]", "", reply["message"].lower()).split())
+    words = " ".join(PUNCTUATION.sub("", reply["message"].lower()).split())
     if words in YES[kind]:
         return "yes"
     return "no" if words in NO[kind] else "other"
@@ -58,6 +63,18 @@ def button_matches(gate: dict[str, Any], action: str, question_id: str) -> bool:
     """Only the question that is waiting can be answered by a button."""
     wanted = gate.get("question_id")
     return wanted == question_id and action in ("reject", BUTTONS.get(gate["type"]))
+
+
+def typed_reply_matches(gate: dict[str, Any], question_id: str | None, received: float) -> bool:
+    """A typed answer counts only for a question that was already open when it
+    arrived, and for the question it names, if it names one."""
+    asked_before = received >= gate.get("opened_at", 0)
+    return asked_before and question_id in (None, gate.get("question_id"))
+
+
+async def close_question(context: RunContext) -> bool:
+    ok, _ = await context.call_web("POST", f"{QUESTIONS}/close", None)
+    return ok
 
 
 def gate_from_preview(reply: dict[str, Any]) -> dict[str, Any] | None:
@@ -118,7 +135,10 @@ async def open_gate(state: State, runtime: Runtime[RunContext]) -> State:
         )
         ok, reply = await runtime.context.call_web("POST", QUESTIONS, body)
         if not ok:
-            return say(f"{reply.get('message')} Nothing was ordered. Ask me to preview again.")
+            # The question may exist although its reply was lost.
+            closed = await close_question(runtime.context)
+            failed = say(f"{reply.get('message')} Nothing was ordered. Ask me to preview again.")
+            return {**failed, "close_pending": not closed}
         gate["question_id"] = reply["question_id"]
         shown = {"question_id": reply["question_id"]}
         if gate["type"] == "consent":
@@ -135,6 +155,7 @@ async def open_gate(state: State, runtime: Runtime[RunContext]) -> State:
             write({"type": "confirmation_required", **shown, "summary": gate["summary"]})
 
     text = question_text(gate)
+    gate["opened_at"] = now()
     write({"type": "token", "text": text})
     return State(messages=[AIMessage(text)], gate=gate)
 
@@ -157,13 +178,13 @@ def after_answer(state: State) -> str:
 async def close_gate(state: State, runtime: Runtime[RunContext]) -> State:
     """A no, or something else entirely: nothing is ordered or cancelled."""
     gate = state["gate"] or {}
-    if gate["type"] != "cancel":
-        await runtime.context.call_web("POST", f"{QUESTIONS}/close", None)
+    # A close that fails is tried again on the next message.
+    pending = gate["type"] != "cancel" and not await close_question(runtime.context)
     if state.get("decision") == "other":
         # The message is answered as usual; a new order needs a new preview.
-        return State(gate=None)
+        return State(gate=None, close_pending=pending)
     kept = "your order stays" if gate["type"] == "cancel" else "your cart is unchanged"
-    return say(f"Okay, {kept}. Nothing was ordered.")
+    return {**say(f"Okay, {kept}. Nothing was ordered."), "close_pending": pending}
 
 
 def after_close(state: State) -> str:
@@ -220,6 +241,11 @@ async def cancel(state: State, runtime: Runtime[RunContext]) -> State:
     gate = state["gate"] or {}
     order_id = gate["order"]["id"]
     reply, ok = await rules.call_tool(runtime.context.tools["cancel_order"], {"order_id": order_id})
+    if not ok:
+        # It may have been cancelled elsewhere, or by this call with its reply lost.
+        tracking = runtime.context.tools["track_order"]
+        order, found = await rules.call_tool(tracking, {"order_id": order_id})
+        ok = found and order["status"] == "CANCELLED"
     if ok:
         return say(f"Order {order_id} is cancelled.")
     if reply.get("code") == "internal_error":
