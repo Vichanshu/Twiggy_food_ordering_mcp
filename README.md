@@ -47,7 +47,8 @@ also reports `"database": "ok"` once its connection string works.
 
 To chat with Genie locally, also set `GOOGLE_API_KEY` and the same
 `INTERNAL_SERVICE_KEY` in `apps/ai/.env` and `apps/web/.env`, then create the
-agent's tables once from `apps/ai` with `python -m app.agent.memory`.
+agent's tables once from `apps/ai` with `python -m app.agent.memory`. Then open
+`http://localhost:3000/signup`.
 
 ## API reference
 

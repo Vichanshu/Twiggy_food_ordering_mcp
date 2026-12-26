@@ -10,6 +10,7 @@ from contextlib import AbstractAsyncContextManager, AsyncExitStack
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
+import anyio
 import httpx
 from fastapi import APIRouter, Header, Request
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -239,7 +240,10 @@ async def chat(
             failed = "Something went wrong. Check your cart before trying again."
             yield event({"type": "error", "error": {"code": "internal_error", "message": failed}})
         finally:
-            await resources.aclose()
+            # A browser that leaves cancels this request. Without the shield the
+            # cleanup is cancelled too, and the chat stays locked.
+            with anyio.CancelScope(shield=True):
+                await resources.aclose()
             if genie.tracing is not None:
                 # Sent in the background otherwise, which a serverless host may cut off.
                 await asyncio.to_thread(genie.tracing.flush)

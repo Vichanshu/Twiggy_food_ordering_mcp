@@ -1,0 +1,75 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { ProfileFields } from "@/components/profile-fields";
+import { api, message } from "@/lib/client";
+
+export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+  const router = useRouter();
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+  const signup = mode === "signup";
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const fields = Object.fromEntries(form);
+    setBusy(true);
+    setProblem("");
+    try {
+      const body = signup ? { ...fields, allergens: form.getAll("allergens") } : fields;
+      await api(`/api/auth/${mode}`, "POST", body);
+      router.push("/");
+    } catch (error) {
+      setProblem(message(error));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-4 py-8">
+      <h1 className="text-3xl font-semibold">Twiggy Genie</h1>
+      <form onSubmit={submit} className="space-y-4">
+        {signup && (
+          <label className="label">
+            Name
+            <input name="name" className="field" required maxLength={80} autoComplete="name" />
+          </label>
+        )}
+        <label className="label">
+          Email
+          <input name="email" type="email" className="field" required autoComplete="email" />
+        </label>
+        <label className="label">
+          Password
+          <input
+            name="password"
+            type="password"
+            className="field"
+            required
+            minLength={signup ? 8 : 1}
+            maxLength={128}
+            autoComplete={signup ? "new-password" : "current-password"}
+          />
+        </label>
+        {signup && <ProfileFields />}
+        {problem && (
+          <p role="alert" className="text-sm text-red-600">
+            {problem}
+          </p>
+        )}
+        <button type="submit" className="button button-primary w-full" disabled={busy}>
+          {signup ? "Create account" : "Sign in"}
+        </button>
+      </form>
+      <p className="text-sm">
+        {signup ? "Already have an account? " : "New here? "}
+        <Link className="underline" href={signup ? "/login" : "/signup"}>
+          {signup ? "Sign in" : "Create an account"}
+        </Link>
+      </p>
+    </main>
+  );
+}

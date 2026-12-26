@@ -89,12 +89,16 @@ Issue 12 (first deployment, D24) is deployed and checked. Production uses the
 - Python service: `https://twiggy-ai-sooty.vercel.app`
 
 Open risk: some streamed replies from Vercel stalled in testing (see PROGRESS).
-Settle it in issue 15, before the chat depends on streaming.
+The chat screen detects this and offers a reload; the cause is still unknown.
 
-Issue 13 (the Genie agent) is merged and deployed, with its production tables and
-the D27 and D28 migrations applied. Issue 14 (consent, confirmation, placement
-and cancelling in chat, D29) is built on `feat/14-consent-confirmation` and tried
-with the real model on `dev`; it needs no migration. Next is issue 15, the screen.
+Issues 13 (the Genie agent) and 14 (consent, confirmation, placement and
+cancelling, D29) are merged; production has its tables and migrations. Issue 15
+(the screens, D30) is built on `feat/15-web-app` and tried in a browser with the
+real model on `dev`; it needs no migration. Next is issue 16, live tracking and
+order history.
+
+On a slow database connection cart writes take 3 to 8 seconds, so the
+transaction limit is 15 seconds (Prisma's 5 failed with P2028).
 
 ## Open questions
 

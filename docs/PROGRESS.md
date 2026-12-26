@@ -244,3 +244,22 @@ button placed one order, a second press was refused, and a typed yes cancelled i
 Seen locally: the connection to the database was slow (2.8 s to connect), and
 several cart writes failed with a transaction timeout (P2028). The agent did not
 add twice, but ran out of turns on one edit. Not tested on Vercel.
+
+## Issue 15: web screens (2026-12-26)
+
+Signup, login, profile with MCP tokens, and one chat with a tool trace, approval
+buttons and a live cart. The agent now streams the model's text.
+
+Fixed while testing: leaving the page mid-reply could leave the chat locked,
+because the cleanup was cancelled with the request (from issue 13).
+
+In the browser on local servers against `dev`, at desktop and phone width: signed
+up, chatted, added, previewed, confirmed with a double press (one request) and
+placed an order; agreed above ₹2,000; reloaded with a question pending; rejected;
+saw a change made through `/mcp` appear and disable old buttons; saved the
+profile; created and revoked a token; signed out. Browser storage stayed empty.
+
+Seen locally: the database timeout (P2028) from issue 14 failed several cart
+writes, one preview and one placement. The transaction limit was then raised
+from 5 to 15 seconds (waiting to start: 2 to 10 seconds). The stall notice is
+covered by unit tests only. Not tested on Vercel.

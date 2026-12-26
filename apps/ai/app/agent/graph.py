@@ -245,23 +245,41 @@ async def load_context(state: State, runtime: Runtime[RunContext]) -> State:
     return result
 
 
-async def ask_model(model: Any, messages: list[AnyMessage]) -> AIMessage:
-    """Asking again is safe: a model call changes nothing."""
+async def stream_reply(
+    model: Any, messages: list[AnyMessage], shown: list[str], live: bool
+) -> AIMessage:
+    """Ask once. When live, send the text on as it arrives and keep it in `shown`."""
+    write = get_stream_writer()
+    reply: AIMessage | None = None
+    async for chunk in model.astream(messages):
+        if live and (text := str(chunk.text)):
+            shown.append(text)
+            write({"type": "token", "text": text})
+        reply = chunk if reply is None else reply + chunk
+    assert reply is not None  # noqa: S101 - a model always answers with something
+    return reply
+
+
+async def ask_model(
+    model: Any, messages: list[AnyMessage], shown: list[str], live: bool
+) -> AIMessage:
+    """Asking again is safe, as a model call changes nothing, but only while the
+    user has seen none of the reply."""
     failures = 0
     for delay in RETRY_DELAYS:
         try:
-            reply: AIMessage = await model.ainvoke(messages)
-            return reply
+            return await stream_reply(model, messages, shown, live)
         except ModelRateLimitError:
+            if shown:
+                raise
             logger.warning("genie: model busy, waiting %ss", delay)
         except MODEL_FAILURES as error:
             failures += 1
-            if failures > FAILURE_RETRIES:
+            if shown or failures > FAILURE_RETRIES:
                 raise
             logger.warning("genie: model failed (%s), asking again", type(error).__name__)
         await asyncio.sleep(delay)
-    last: AIMessage = await model.ainvoke(messages)
-    return last
+    return await stream_reply(model, messages, shown, live)
 
 
 def build_graph(
@@ -271,24 +289,37 @@ def build_graph(
         schemas = [rules.schema_for_model(runtime.context.tools[n]) for n in rules.MODEL_TOOLS]
         asking = [ask_to_allow_nonveg, ask_to_allow_allergens, ask_to_cancel_order]
         bound = model.bind_tools([*schemas, remember_preference, *asking])
+        # The text of this reply that is already on the user's screen.
+        shown: list[str] = []
+        failed = ""
+        # With allergens allowed, text waits so it never shows without its label.
+        live = not runtime.context.allowed_allergens
         try:
-            reply = await ask_model(bound, messages_for_model(state))
+            reply = await ask_model(bound, messages_for_model(state), shown, live)
         except ModelRateLimitError:
-            reply = AIMessage(
+            failed = (
                 "I'm getting too many requests right now. Nothing was ordered. "
                 "Please try again in a minute."
             )
         except MODEL_FAILURES:
-            reply = AIMessage(
+            failed = (
                 "I couldn't get an answer just now. Nothing was ordered. "
                 "Please check your cart and try again."
             )
         iterations = state.get("iterations", 0) + 1
-        if reply.tool_calls and iterations >= MAX_MODEL_TURNS:
-            reply = AIMessage(
+        if not failed and reply.tool_calls and iterations >= MAX_MODEL_TURNS:
+            failed = (
                 "I couldn't finish that in one go. Nothing was ordered. "
                 "Please tell me the next step you want."
             )
+        if failed:
+            # Added after whatever was already shown, so the history matches the screen.
+            if shown:
+                failed = f"\n\n{failed}"
+                get_stream_writer()({"type": "token", "text": failed})
+            reply = AIMessage("".join(shown) + failed)
+        if shown:
+            reply.additional_kwargs["shown"] = True
         return State(messages=[reply], iterations=iterations)
 
     async def run_tools(state: State, runtime: Runtime[RunContext]) -> State:
@@ -410,9 +441,12 @@ def build_graph(
     async def respond(state: State, runtime: Runtime[RunContext]) -> State:
         last = state["messages"][-1]
         text = str(last.text) or "Sorry, I have no answer for that."
-        results = [str(m.text) for m in state["messages"] if isinstance(m, ToolMessage)]
-        warning = rules.allergen_warning(text, results, runtime.context.allowed_allergens)
-        get_stream_writer()({"type": "token", "text": text + warning})
+        allowed = runtime.context.allowed_allergens
+        warning = rules.turn_warning(state["messages"], allowed, text)
+        # A streamed reply is on screen already; only the warning is left to send.
+        rest = warning if last.additional_kwargs.get("shown") else text + warning
+        if rest:
+            get_stream_writer()({"type": "token", "text": rest})
         if not warning:
             return State()
         # Kept in the history too, under the same id so it replaces the reply.

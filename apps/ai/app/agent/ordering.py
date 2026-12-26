@@ -127,6 +127,8 @@ async def open_gate(state: State, runtime: Runtime[RunContext]) -> State:
     so that the node which pauses has nothing to repeat when it resumes."""
     gate = dict(state["gate"] or {})
     write = get_stream_writer()
+    # This path skips `respond`, so dishes named before the question are labelled here.
+    warning = rules.turn_warning(state["messages"], runtime.context.allowed_allergens).strip()
     if gate["type"] != "cancel":
         body = (
             {"type": "consent", "cart_version": gate["cart_version"], "total": gate["total"]}
@@ -137,7 +139,8 @@ async def open_gate(state: State, runtime: Runtime[RunContext]) -> State:
         if not ok:
             # The question may exist although its reply was lost.
             closed = await close_question(runtime.context)
-            failed = say(f"{reply.get('message')} Nothing was ordered. Ask me to preview again.")
+            said = f"{reply.get('message')} Nothing was ordered. Ask me to preview again."
+            failed = say(f"{warning}\n\n{said}" if warning else said)
             return {**failed, "close_pending": not closed}
         gate["question_id"] = reply["question_id"]
         shown = {"question_id": reply["question_id"]}
@@ -155,6 +158,8 @@ async def open_gate(state: State, runtime: Runtime[RunContext]) -> State:
             write({"type": "confirmation_required", **shown, "summary": gate["summary"]})
 
     text = question_text(gate)
+    if warning:
+        text = f"{warning}\n\n{text}"
     gate["opened_at"] = now()
     write({"type": "token", "text": text})
     return State(messages=[AIMessage(text)], gate=gate)
