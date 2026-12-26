@@ -85,6 +85,7 @@ class FakeWeb:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, dict[str, Any]]] = []
         self.add_reply: tuple[int, dict[str, Any]] = (200, mock("cart"))
+        self.menu: dict[str, Any] = mock("menu")
         self.cart_broken = False
         self.allowed: set[str] = set()
         self.allergens: list[str] = []
@@ -148,6 +149,8 @@ class FakeWeb:
             "/api/restaurants": "search",
             "/api/restaurants/R001/menu": "menu",
         }
+        if replies[path] == "menu":
+            return httpx.Response(200, json=self.menu)
         return httpx.Response(200, json=mock(replies[path]))
 
     def ordering(self, request: httpx.Request, path: str) -> httpx.Response:

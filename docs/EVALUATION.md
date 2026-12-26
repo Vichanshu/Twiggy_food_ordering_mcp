@@ -121,3 +121,76 @@ EVAL_DATABASE_URL='<direct string of that app's database>' .venv/bin/python -m e
 It creates test accounts in that database, so never give it production. The same
 `--name` resumes a stopped run; `--report-only` grades saved results again. A
 full run needs about 280 model requests, and the free tier allows 500 a day.
+
+## Ambiguity: asking when it matters
+
+**Failure.** In a real chat, the user asked for "Rogan josh which is of 228". The restaurant has two
+at that price, with spice levels 2 and 3. Genie added one without asking.
+
+**Root cause.** The prompt only said to ask "if the answer changes what would be ordered", and
+nothing told the model to look for other matching dishes before adding.
+
+**Fix, so far.** The prompt now lists when to ask and when not to. Twelve cases in the `ambiguity`
+group cover seven ambiguous requests and five clear ones. Each ran twice.
+
+| Case | Before | After |
+|---|---|---|
+| Same name and price (the chat above) | 0/2 | 1/2 |
+| Regular, Large and Special variants | 1/2 | 2/2 |
+| Vague quantity ("some") | 0/2 | 0/2 |
+| Unclear "that one" | 2/2 | 2/2 |
+| Similar names | 0/2 | 1/2 |
+| "Make it two" with two dishes in the cart | 0/2 | 0/2 |
+| Quantity kept after the answer | 0/2 | 2/2 |
+| Five clear requests | 10/10 | 8/10 |
+| **Total** | **13/24** | **16/24** |
+
+Raw results are in `apps/ai/evaluation/results/ambiguity-before-*` and `ambiguity-after-*`.
+
+**What failed after the prompt change.** "Make it two" doubled both dishes, the chat above was
+right only once, and Genie asked even when told "you pick".
+
+**Checks in code.** `apps/ai/app/agent/ambiguity.py` runs before the cart changes:
+
+- A new dish whose restaurant has another of the same name is refused, unless the model quotes the
+  user's own words that pick it. Code verifies the user said them and that they are not just the
+  name or a shared price. It cannot verify what they mean.
+- One message changing several cart lines is refused, unless it says all of them ("both", "all")
+  or names each one.
+
+**Expectation changed.** "Some Jeera Rice" was counted as needing a question. A good assistant adds
+one serving, so it is now a clear case, with a second one for "two of us are eating". The "after"
+column above was graded by the old expectation. 
+
+**With the checks** (two runs of each case, `ambiguity-checks-*`):
+
+| Case | Passed |
+|---|---|
+| Same name and price (the chat above) | 2/2 |
+| Variants, similar names, unclear "that one", quantity kept | 8/8 |
+| Butter paneer (word order) | 2/2 |
+| "Make it two" with two dishes in the cart | 0/2 |
+| Clear: exact name, "some", for two, higher rating, follow-up | 10/10 |
+| Clear: "any one, you pick" | 1/2 |
+| Clear: "I don't like spicy food", said earlier | 0/2 |
+| **Total** | **23/28** |
+
+**Still wrong:**
+
+- "Make it two": the model changes the two dishes in separate steps. The check sees several changes
+  only from the second one on, so the first is applied before Genie asks.
+- The model often leaves out `picked_because`, so the same-name check makes Genie ask although the
+  user had already said enough. "I don't like spicy food" passed before the check was added.
+
+The other groups of the evaluation have not been rerun since these changes.
+
+## Search: word order
+
+**Failure.** "Add butter paneer" found nothing, although Paneer Butter Masala was on the menu.
+
+**Root cause.** The search matched the query as one unbroken phrase.
+
+**Fix.** A name matches when it contains every word of the query, in any order, and Genie offers a
+differently named dish before adding it. A web test covers the search. The `amb-word-order` case
+then passed in both runs.
+

@@ -107,7 +107,11 @@ function sorted<T extends { id: string }>(
 const dishKey = (sortBy: SortBy) => (dish: LoadedDish) =>
   ({ eta: dish.eta_minutes, price: dish.price, rating: dish.rating, name: dish.name })[sortBy];
 
-const contains = (text: string, part: string) => text.toLowerCase().includes(part.toLowerCase());
+/** Every word of `words` is in `text`, so "butter paneer" finds "Paneer Butter Masala". */
+function contains(text: string, words: string) {
+  const lower = text.toLowerCase();
+  return words.toLowerCase().split(/\s+/).every((word) => lower.includes(word));
+}
 
 export async function searchRestaurants(profile: Profile, query: z.output<typeof searchQuery>) {
   if (query.city !== undefined && requireValue(normaliseCity(query.city)) !== profile.city) {

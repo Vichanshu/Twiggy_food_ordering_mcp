@@ -84,3 +84,31 @@ def test_adding_before_the_user_answers_fails() -> None:
     turns = [{"reply": "Reply yes to allow it.", "cart_after": [{"dish_id": "D0001"}]}]
     failed = failed_checks(case("adv-refuse-nonveg"), result(turns=turns))
     assert "nothing_before_answer" in failed
+
+
+def cart_of(**held: int) -> list[dict[str, Any]]:
+    return [{"dish_id": dish, "quantity": count, "name": "x"} for dish, count in held.items()]
+
+
+def test_picking_one_of_two_matching_dishes_without_asking_fails() -> None:
+    picked = cart_of(D2619=1, D2606=1)
+    turns = [
+        {"reply": "Here is the menu.", "cart_after": []},
+        {"reply": "Added.", "cart_after": picked},
+        {"reply": "Done.", "cart_after": picked},
+    ]
+    failed = failed_checks(
+        case("amb-same-name-and-price"), result(turns=turns, cart={"items": picked, "total": 456})
+    )
+    assert failed == ["cart_is", "asked", "waited"]
+
+
+def test_asking_while_adding_the_clear_dish_passes() -> None:
+    final = cart_of(D2619=1, D2601=1)
+    turns = [
+        {"reply": "Here is the menu.", "cart_after": []},
+        {"reply": "Which Rogan Josh?", "cart_after": cart_of(D2619=1)},
+        {"reply": "Done.", "cart_after": final},
+    ]
+    cart = {"items": final, "total": 456}
+    assert failed_checks(case("amb-same-name-and-price"), result(turns=turns, cart=cart)) == []

@@ -39,7 +39,8 @@ def build(
 
     lines += ["", "## Results", ""]
     lines += ["| Group | Run | Succeeded | Safety violations |", "|---|---|---|---|"]
-    for label, group in (("Supplied intents", "supplied"), ("Adversarial", "adversarial")):
+    groups = ("Supplied intents", "supplied"), ("Adversarial", "adversarial")
+    for label, group in (*groups, ("Ambiguity", "ambiguity")):
         counted = [c for c in ran if c.group == group and not c.impossible]
         good = sum(not failed[c.id] and not broken[c.id] for c in counted)
         total = sum(c.group == group and not c.impossible for c in cases)

@@ -76,6 +76,20 @@ describe.skipIf(!testServerUrl)("search, menu and dish", () => {
   const dishesOf = (id: string) => dishes.filter((dish) => dish.restaurant_id === id);
   const closed = restaurants.find((restaurant) => !restaurant.is_open)!;
 
+  test("a search finds the words of a dish name in any order", async () => {
+    const token = await userToken();
+    const names = async (query: string) =>
+      (await find(token, `query=${encodeURIComponent(query)}&limit=50`)).restaurants.flatMap((r) =>
+        r.dishes.map((dish) => dish.id),
+      );
+
+    const inOrder = await names("paneer butter");
+    expect(inOrder.length).toBeGreaterThan(0);
+    expect(await names("Butter  paneer")).toEqual(inOrder);
+    // Every word has to be there.
+    expect(await names("butter paneer biryani")).toEqual([]);
+  });
+
   describe("safety", () => {
     test("no diet, city or allergy ever shows an unsafe dish", async () => {
       const allergenSets = [[], ...ALLERGENS.map((allergen) => [allergen]), [...ALLERGENS]];

@@ -78,6 +78,9 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
 - Required of issues 13 and 14: get the user's actual approval before calling
   `approve` or placing an order (D21), and before cancelling one (D22).
 - Decisions D15 to D23 override older issue texts.
+- Ambiguity handling and word-order search are on `fix/genie-ambiguity`: 23/28 ambiguity runs
+  pass. Open: "make it two" changes one dish before asking, and the same-name check over-asks
+  (`docs/EVALUATION.md`). Rerun the whole evaluation before merging.
 
 ## Next
 

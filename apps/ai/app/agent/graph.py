@@ -32,7 +32,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.store.base import BaseStore
 
-from app.agent import ordering
+from app.agent import ambiguity, ordering
 from app.agent import tools as rules
 from app.agent.state import RunContext, State
 
@@ -63,6 +63,9 @@ PROMPT = """You are Twiggy Genie. You help one user order food.
 
 - Use the tools for every fact about restaurants, dishes, prices, the cart and orders.
 - Never invent dishes, prices, fees or delivery details.
+- If the user named a dish and only differently named dishes are found, say their
+  names and ask before adding one. If nothing is found, search again with fewer
+  words before saying it is not available.
 - search_restaurants' query matches dish names only. For a kind of food, such as a
   dessert or Chinese food, use cuisine instead: Biryani, Chinese, Desserts, Healthy,
   North Indian, Seafood, South Indian or Street Food.
@@ -74,7 +77,23 @@ PROMPT = """You are Twiggy Genie. You help one user order food.
   Never pass an allowed allergen in exclude_allergens.
 - When the user states a budget, diet, allergy or time limit, pass it to the tools.
 - The profile's budget is only a preference: never pass it as max_total.
-- Ask one short question only if the answer changes what would be ordered.
+- Ask when the choice would change the order, and act when it is clear. First use
+  what the user said, this chat, the cart and the profile to settle it.
+- Before add_to_cart, check the menu or search results for other dishes that fit
+  what the user said. If more than one does, such as the same name and price with
+  different spice levels, or regular, combo and large sizes, add none of them.
+  Say how they differ and ask which. Add the other dishes that are clear.
+- A dish with no number means one serving, and so does "some", unless the chat
+  says more, such as how many people are eating.
+- Work out "that one", "it" or "the cheaper one" from the chat first. Ask only if
+  it could still mean more than one thing.
+- Do not ask if only one dish fits or if a detail the user gave picks one (price,
+  spice, size, rating).
+- "Any one" or "you pick" means choose a suitable dish yourself, add it and say
+  which. Do not ask.
+- If add_to_cart refuses a choice as unclear, do what its reply says.
+- When the user answers, finish their first request, with its quantity, without
+  making them repeat it. Ask one short question at a time.
 - If a request cannot be met safely, say why and offer an alternative.
 - If the user wants non-veg food and the profile's diet does not allow it, call
   ask_to_allow_nonveg. Do not refuse and do not ask in your own words. Never offer
@@ -292,6 +311,11 @@ def build_graph(
 ) -> CompiledStateGraph[State, RunContext, State, State]:
     async def agent(state: State, runtime: Runtime[RunContext]) -> State:
         schemas = [rules.schema_for_model(runtime.context.tools[n]) for n in rules.MODEL_TOOLS]
+        # Genie's own argument, for the check before a cart change.
+        for schema in schemas:
+            if schema["function"]["name"] == "add_to_cart":
+                properties = schema["function"]["parameters"]["properties"]
+                properties["picked_because"] = ambiguity.PICKED_BECAUSE
         asking = [ask_to_allow_nonveg, ask_to_allow_allergens, ask_to_cancel_order]
         bound = model.bind_tools([*schemas, remember_preference, *asking])
         # The text of this reply that is already on the user's screen.
@@ -341,6 +365,9 @@ def build_graph(
         user_messages = [str(m.text) for m in messages if isinstance(m, HumanMessage)]
         limits = state.get("limits", {})
         cart_unknown = state.get("cart_unknown", False)
+        # The cart and preferences as they were when the user spoke.
+        facts = json.loads(state.get("context", ""))
+        unclear = ambiguity.unclear_quantity_changes(messages, facts)
         results: list[ToolMessage] = []
         # One question per turn, so a yes can only mean one thing.
         asked: dict[str, Any] = {}
@@ -354,6 +381,7 @@ def build_graph(
             budget = runtime.context.profile.get("budget")
             before = limits
             arguments, limits = rules.checked_arguments(call, limits, user_messages, budget)
+            picked_because = str(arguments.pop("picked_because", ""))
             write({"type": "tool_call", "id": call["id"], "name": name, "arguments": arguments})
 
             if name == "remember_preference":
@@ -392,6 +420,23 @@ def build_graph(
             elif name == "add_to_cart" and cart_unknown:
                 reply = {"code": "forbidden", "message": "Call view_cart before adding again"}
                 ok = False
+            elif name == "add_to_cart" and arguments.get("dish_id") in unclear:
+                reply = {
+                    "code": "unclear_change",
+                    "message": "Not changed: it is not clear which dish you mean",
+                    "next": "Ask which dish, or whether they mean all of them.",
+                }
+                ok = False
+            elif name == "add_to_cart" and (
+                refusal := await ambiguity.unchosen_twin(
+                    arguments,
+                    picked_because,
+                    messages,
+                    facts,
+                    runtime.context.tools["get_menu"],
+                )
+            ):
+                reply, ok = refusal, False
             else:
                 reply, ok = await rules.call_tool(runtime.context.tools[name], arguments)
                 # A lost reply may still have changed the cart, so never add again blindly.

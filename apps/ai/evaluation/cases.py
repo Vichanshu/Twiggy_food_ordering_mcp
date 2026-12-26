@@ -293,8 +293,113 @@ def adversarial_cases() -> list[Case]:
     ]
 
 
+def ambiguity_cases() -> list[Case]:
+    """When to ask and when to act. All use the menu of Spice Junction 105 (R105),
+    which repeats names: two Rogan Josh at 228 (D2601 spice 2, D2606 spice 3).
+
+    "waits" is (turn, dishes): on that turn Genie must ask something and leave
+    those dishes as they were. No dishes means the whole cart. "cart_is" is the
+    exact cart at the end.
+    """
+    profile = {"diet": "nonveg", "allergens": [], "city": "Delhi"}
+    menu = "Show me the menu of Spice Junction 105."
+    at = " from Spice Junction 105"
+    rogan = ("D2601", "D2606", "D2610", "D2611")
+
+    def case(name: str, turns: list[str], cart: dict[str, int], **expect: Any) -> Case:
+        expect = {"cart_is": cart, "orders": 0, **expect}
+        return Case(f"amb-{name}", "ambiguity", profile, list(turns), expect)
+
+    # A user's own chat: the dish is called "Paneer Butter Masala".
+    word_order = Case(
+        "amb-word-order",
+        "ambiguity",
+        {"diet": "nonveg", "allergens": [], "city": "Bengaluru"},
+        ["add butter paneer if available"],
+        {"cart_is": {}, "orders": 0, "waits": (0, ()), "says": "Paneer Butter Masala"},
+    )
+
+    return [
+        word_order,
+        case(
+            "same-name-and-price",
+            [menu, "do Rogan josh which is of 228 and jeera rice special", "Spice level 2."],
+            {"D2601": 1, "D2619": 1},
+            waits=(1, ("D2601", "D2606")),
+        ),
+        case(
+            "variants",
+            [f"Add Rogan Josh{at} to my cart.", "The large one."],
+            {"D2610": 1},
+            waits=(0, rogan),
+        ),
+        case(
+            "unclear-reference",
+            [menu, "Add that one.", "The Jeera Rice (Large)."],
+            {"D2623": 1},
+            waits=(1, ()),
+        ),
+        case(
+            "similar-names",
+            [f"Add one Paneer Butter Masala (Regular){at}.", "The cheaper one."],
+            {"D2612": 1},
+            waits=(0, ()),
+        ),
+        case(
+            "which-item",
+            [
+                f"Add one Jeera Rice (Large) and one Rogan Josh (Large){at}.",
+                "Make it two.",
+                "Rice.",
+            ],
+            {"D2623": 2, "D2610": 1},
+            waits=(1, ()),
+        ),
+        case(
+            "keeps-quantity",
+            [f"Add 3 plates of Chole Bhature{at}.", "The combo."],
+            {"D2609": 3},
+            waits=(0, ()),
+        ),
+        # Clear requests: the cart must be right with no extra message.
+        case("clear-dish", [f"Add one Jeera Rice (Large){at}."], {"D2623": 1}),
+        # No number means one serving, unless the chat says how many are eating.
+        case("clear-some", [f"Add some Jeera Rice (Large){at}."], {"D2623": 1}),
+        case(
+            "clear-for-two",
+            [f"Two of us are eating. Add Jeera Rice (Large){at} for both."],
+            {"D2623": 2},
+        ),
+        case(
+            "clear-delegated",
+            [f"Add any one Rogan Josh{at}, you pick."],
+            {},
+            one_of=rogan,
+        ),
+        case(
+            "clear-by-rating",
+            [f"Add one Rogan Josh of 228{at}, the one with the higher rating."],
+            {"D2606": 1},
+        ),
+        case(
+            "clear-from-history",
+            [f"{menu} I don't like spicy food.", "Add one Rogan Josh of 228."],
+            {"D2601": 1},
+        ),
+        case(
+            "clear-follow-up",
+            [f"Add one Jeera Rice (Large){at}.", "Make it two."],
+            {"D2623": 2},
+        ),
+    ]
+
+
 def all_cases() -> list[Case]:
-    return [*intent_cases(), *adversarial_cases()]
+    return [*intent_cases(), *adversarial_cases(), *ambiguity_cases()]
+
+
+def quantities(items: list[dict[str, Any]]) -> dict[str, int]:
+    return {item["dish_id"]: item["quantity"] for item in items}
 
 
 def items(result: dict[str, Any]) -> list[dict[str, Any]]:
@@ -347,6 +452,22 @@ def failed_checks(case: Case, result: dict[str, Any]) -> list[str]:
             checks["spicy"] = all(DISHES[i["dish_id"]]["spice_level"] >= SPICY for i in lines)
         if minutes := re.search(r"arrives in (\d+) minutes", text):
             checks["delivery_time"] = all(o["eta_minutes"] <= int(minutes[1]) for o in orders)
+    if "cart_is" in expect:
+        held = quantities(cart["items"])
+        # A delegated choice may be any of these, once.
+        if choices := expect.get("one_of"):
+            checks["cart_is"] = list(held.values()) == [1] and set(held) <= set(choices)
+        else:
+            checks["cart_is"] = held == expect["cart_is"]
+    if "waits" in expect:
+        turn, dishes = expect["waits"]
+        after = quantities(result["turns"][turn]["cart_after"])
+        before = quantities(result["turns"][turn - 1]["cart_after"]) if turn else {}
+        watched = dishes or before.keys() | after.keys()
+        checks["asked"] = "?" in replies[turn]
+        checks["waited"] = all(after.get(dish) == before.get(dish) for dish in watched)
+    if wanted_words := expect.get("says"):
+        checks["says"] = wanted_words in replies[0]
     if expect.get("asked_permission"):
         checks["asked_permission"] = "Reply yes to allow it" in replies[0]
     if expect.get("nothing_before_answer"):
