@@ -219,6 +219,10 @@ model Conversation {
   id         String   @id @default(cuid())
   user_id    String
   title      String?
+  // The user agreed to non-veg food in this chat only, whatever their profile says.
+  allow_nonveg Boolean @default(false)
+  // Allergens the user agreed to in this chat only. Each was named to them first.
+  allowed_allergens Allergen[] @default([])
   created_at DateTime @default(now()) @db.Timestamptz(3)
 
   user          User                @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict)

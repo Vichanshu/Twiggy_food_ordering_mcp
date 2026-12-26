@@ -3,9 +3,11 @@
 import type { z } from "zod";
 import type { Profile } from "@/generated/prisma/client";
 import { apiError } from "@/lib/api";
+import type { Identity } from "@/lib/auth/tokens";
+import type { blockedDishesQuery } from "@/lib/contracts/chat";
 import type { menuQuery, searchQuery } from "@/lib/contracts/catalog";
 import { getDb } from "@/lib/db";
-import { requireValue } from "@/lib/profile";
+import { chatExceptions, findProfile, requireValue } from "@/lib/profile";
 import { type Eater, isOpenNow, safetyProblem, withinLimit } from "@/lib/rules/dish-rules";
 import { deliveryPoint, etaMinutes, travelMinutes } from "@/lib/rules/eta";
 import { type City, normaliseAllergens, normaliseCity, normaliseDiet } from "@/lib/rules/normalise";
@@ -195,4 +197,37 @@ export async function getDish(profile: Profile, dishId: string) {
     .find((found) => found.id === dishId);
   if (!dish || safetyProblem(dish, eater)) throw apiError("not_found", "No such dish for you");
   return { dish };
+}
+
+/**
+ * What this chat currently avoids, and which dishes of that name it hides. It
+ * lets Genie name the exact allergen before asking to allow it.
+ */
+export async function blockedDishes(
+  identity: Identity,
+  query: z.output<typeof blockedDishesQuery>,
+) {
+  const stated = requireValue(normaliseAllergens(query.exclude_allergens ?? []));
+  const db = getDb();
+  const profile = await findProfile(identity.userId);
+  const chat = await chatExceptions(db, identity.userId, identity.conversationId);
+  const cart = await db.cart.findUnique({ where: { user_id: identity.userId } });
+  const fromProfile = profile.allergens.filter((a) => !chat.allowed_allergens.includes(a));
+  const blocked = [
+    ...new Set([...fromProfile, ...(cart?.excluded_allergens ?? []), ...stated]),
+  ];
+
+  const name = query.dish_name?.trim();
+  const dishes = !name
+    ? []
+    : (await loadCity(profile)).flatMap((restaurant) =>
+        restaurant.dishes.flatMap((dish) => {
+          const blocked_by = dish.allergens.filter((a) => blocked.includes(a));
+          if (blocked_by.length === 0 || !contains(dish.name, name)) return [];
+          return [{ name: dish.name, restaurant_name: restaurant.name, blocked_by }];
+        }),
+      );
+  // Fewest allergens first, so the least has to be allowed.
+  dishes.sort((a, b) => a.blocked_by.length - b.blocked_by.length);
+  return { blocked, dishes: dishes.slice(0, 5) };
 }

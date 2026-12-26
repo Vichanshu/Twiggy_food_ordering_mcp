@@ -1,0 +1,4 @@
+{
+  "blocked": ["dairy"],
+  "dishes": [{ "name": "Paneer Tikka", "restaurant_name": "Green Cafe 77", "blocked_by": ["dairy"] }]
+}

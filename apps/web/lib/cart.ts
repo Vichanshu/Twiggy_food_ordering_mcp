@@ -7,7 +7,7 @@ import { voidApprovals } from "@/lib/approvals";
 import type { ErrorCode } from "@/lib/contracts/common";
 import { type cartItemBody, maxItemQuantity } from "@/lib/contracts/orders";
 import { getDb } from "@/lib/db";
-import { checkBudget, lockProfile, requireValue } from "@/lib/profile";
+import { checkBudget, forChat, lockProfile, requireValue } from "@/lib/profile";
 import { dishProblem, type Eater, safetyProblem, withinLimit } from "@/lib/rules/dish-rules";
 import { deliveryPoint, etaMinutes, travelMinutes } from "@/lib/rules/eta";
 import { type City, normaliseAllergens, normaliseDiet } from "@/lib/rules/normalise";
@@ -187,9 +187,9 @@ async function refusal(
  * reset is different: it keeps the old cart and saves only new allergen
  * exclusions.
  */
-export async function changeCart(userId: string, change: Change) {
+export async function changeCart(userId: string, change: Change, conversationId?: string | null) {
   const problem = await getDb().$transaction(async (tx) => {
-    const profile = await lockProfile(tx, userId);
+    const profile = await forChat(tx, await lockProfile(tx, userId), conversationId);
     await tx.cart.createMany({ data: [{ user_id: userId }], skipDuplicates: true });
     const saved = await tx.cart.findUniqueOrThrow({
       where: { user_id: userId },

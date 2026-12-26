@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { errorResponse, id, rupees, timestamp } from "./common";
+import { allergen, errorResponse, id, rupees, timestamp } from "./common";
 import { cartResponse, orderResponse, previewResponse } from "./orders";
 
 const conversation = z.strictObject({
@@ -9,6 +9,42 @@ const conversation = z.strictObject({
 });
 
 export const conversationResponse = conversation;
+
+export const genieContextResponse = z.strictObject({
+  user: z.strictObject({ id }),
+  conversation_id: id,
+  allow_nonveg: z.boolean(),
+  allowed_allergens: z.array(allergen),
+});
+
+export const allowAllergensBody = z.strictObject({
+  allergens: z.array(allergen).min(1),
+  // The exclusions stated in the chat, in the user's words.
+  exclude_allergens: z.array(z.string()).default([]),
+});
+
+export const allowAllergensResponse = z.strictObject({
+  allowed_allergens: z.array(allergen),
+  exclude_allergens: z.array(allergen),
+});
+
+export const blockedDishesQuery = z.strictObject({
+  dish_name: z.string().max(100).optional(),
+  exclude_allergens: z.array(z.string()).optional(),
+});
+
+export const blockedDishesResponse = z.strictObject({
+  blocked: z.array(allergen),
+  dishes: z.array(
+    z.strictObject({
+      name: z.string(),
+      restaurant_name: z.string(),
+      blocked_by: z.array(allergen),
+    }),
+  ),
+});
+
+export const allowNonvegResponse = z.strictObject({ allow_nonveg: z.literal(true) });
 
 export const conversationListResponse = z.strictObject({
   conversations: z.array(conversation),

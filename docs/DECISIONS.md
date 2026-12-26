@@ -248,3 +248,45 @@ serves the deployed apps. A `dev` branch copied from it serves local work.
 
 **Why:** It already had every migration and the dataset. Sharing one database
 would let local testing, or a migration reset, damage the live site.
+
+## D26. How the Genie agent works (2026-12-26)
+**Decision:** Approved by the owner.
+- Gemini 3.1 Flash-Lite, changeable with `GENIE_MODEL`.
+- The model is not offered `place_order`, `cancel_order` or consent fields.
+  Cancelling waits for the approval step of issue 14 (D22).
+- `reset` is sent only if the user's latest message asks for a new order (D20).
+- Stated limits are kept by code, so trimming the history cannot lose them.
+- One reply at a time per chat; a second gets `rate_limited`.
+- One chat screen with a "New chat" button (issue 15). Chats stay separate
+  underneath; the cart is shared.
+
+**Why:** Safety rules must not depend on the model or on a prompt, and a free
+model tier has tight limits.
+
+## D27. Non-veg can be allowed for one chat (2026-12-26)
+**Decision:** Approved by the owner. A vegetarian, Jain or eggetarian user can
+allow non-veg food for one Genie chat by answering yes to a fixed question.
+- Code asks the question and reads the reply. The model cannot record a yes.
+- The web app enforces it through `conversations.allow_nonveg`. The saved
+  profile and allergies do not change.
+- A diet limit saved on the cart is cleared, since it would refuse what was just
+  allowed.
+- MCP clients and the evaluator are unaffected. In other chats a non-veg dish
+  left in the shared cart is refused at preview.
+
+**Why:** Refusing outright is a poor answer to someone who means it. An explicit,
+recorded yes keeps the choice the user's own.
+
+## D28. Named allergens can be allowed for one chat (2026-12-26)
+**Decision:** Approved by the owner, knowing it can lead to an allergic reaction.
+A user can allow specific allergens in one Genie chat by answering yes to a
+question that names them. It replaces "allergies have no exception" in D27.
+- Only the named allergens are allowed; the others stay blocked. All of them are
+  allowed only if the user asks for all, and each is listed in the question.
+- A named dish that is hidden leads to a question about that dish's allergens.
+- Code asks, reads the reply and labels risky dishes. The order preview warns too.
+- The saved profile does not change. MCP clients and the evaluator are unaffected.
+
+**Why:** The owner wants a user to be able to order a dish they ask for. Naming
+the allergen and requiring a yes keeps that a deliberate choice.
+
