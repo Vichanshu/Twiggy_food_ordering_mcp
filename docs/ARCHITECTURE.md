@@ -107,9 +107,9 @@ flowchart TD
 | Node | What it does |
 |---|---|
 | `load_context` | Reads what is true right now, reads a yes to an earlier question, and repairs a tool call that an earlier request left unanswered |
-| `agent` | Sends the recent messages to the model. This is the only node that calls it |
+| `agent` | Sends the recent messages to the model and passes its text on as it arrives. This is the only node that calls it |
 | `tools` | Removes anything the model may not send, adds the user's stated limits, runs the calls one at a time |
-| `respond` | Sends the final text to the web app |
+| `respond` | Sends what is not on screen yet: text written by code, and the allergen label |
 | `open_gate` | Opens an approval question and writes the summary from the preview's data |
 | `wait_for_answer` | Only pauses and reads the reply, so resuming repeats nothing |
 | `give_consent`, `place`, `cancel` | The calls that change something. None is retried |
@@ -142,6 +142,21 @@ answer is refused if it arrived before the question opened, or names another one
   seconds. A call that times out (20 s) or meets a server error is asked twice
   more. Tool calls are never retried.
 - A Postgres advisory lock allows one reply at a time per chat, on any instance.
+
+A model call that fails is asked again only while the user has seen none of the
+reply. The chat lock is released even if the browser leaves mid-reply.
+
+## Screens
+
+`apps/web` has `/signup`, `/login`, `/profile` (with MCP tokens) and one chat on
+`/` with a cart panel (D30). They use only the documented API.
+
+- The cart is read again every 5 seconds, so changes by an MCP client show up.
+- Buttons are disabled once their question expires or the cart changes. The
+  server checks again, whatever the screen shows.
+- A reply that sends nothing for 90 seconds, or ends early, offers "Reload
+  chat". Nothing is ever sent again by the screen itself.
+- The session is an HttpOnly cookie, and a new MCP token is held only on screen.
 
 LangGraph's tables live in the `langgraph` schema. Create them once per database,
 from `apps/ai`:

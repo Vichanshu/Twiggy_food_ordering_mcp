@@ -18,8 +18,14 @@ import psycopg
 import pytest
 from langchain_core.exceptions import ModelAPIError, ModelRateLimitError
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
-from langchain_core.outputs import ChatGeneration, ChatResult
+from langchain_core.messages import (
+    AIMessage,
+    AIMessageChunk,
+    BaseMessage,
+    HumanMessage,
+    ToolMessage,
+)
+from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.memory import InMemoryStore
 from langsmith import Client
@@ -216,6 +222,118 @@ class Harness:
 
 def headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}", "x-service-key": KEY}
+
+
+class StreamingModel(ScriptedModel):
+    """Sends a reply in pieces. An exception among the pieces breaks the stream there."""
+
+    async def _astream(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> Any:
+        self.seen.append(messages)
+        for piece in self.script.pop(0):
+            if isinstance(piece, Exception):
+                raise piece
+            yield ChatGenerationChunk(message=AIMessageChunk(content=piece))
+
+
+@pytest.mark.parametrize(
+    ("pieces", "expected"),
+    [
+        (["Masala ", "Dosa"], ["Masala ", "Dosa"]),
+        # Nothing was shown yet, so the model is asked again.
+        ([httpx.ReadTimeout("slow")], ["Done."]),
+    ],
+)
+def test_the_reply_is_streamed_as_it_arrives(
+    web: FakeWeb, monkeypatch: pytest.MonkeyPatch, pieces: list[Any], expected: list[str]
+) -> None:
+    monkeypatch.setattr(graph, "RETRY_DELAYS", (0, 0, 0))
+    model = StreamingModel(script=[pieces, ["Done."]])
+
+    async def run() -> tuple[list[str], str]:
+        async with Harness(web, model).client() as client:
+            events = await say(client, "hello")
+            url = "/agent/conversations/chat-1"
+            history = (await client.get(url, headers=headers(ASHA))).json()
+        texts = [e["text"] for e in events if e["type"] == "token"]
+        return texts, history["messages"][-1]["content"]
+
+    texts, saved = asyncio.run(run())
+    assert texts == expected
+    assert saved == "".join(expected)
+
+
+def test_a_stream_that_breaks_is_not_asked_again(web: FakeWeb) -> None:
+    model = StreamingModel(script=[["Masala ", httpx.ReadTimeout("slow")], ["again"]])
+
+    async def run() -> tuple[str, str]:
+        async with Harness(web, model).client() as client:
+            events = await say(client, "hello")
+            url = "/agent/conversations/chat-1"
+            history = (await client.get(url, headers=headers(ASHA))).json()
+        texts = [e["text"] for e in events if e["type"] == "token"]
+        return "".join(texts), history["messages"][-1]["content"]
+
+    text, saved = asyncio.run(run())
+    assert text.startswith("Masala \n\nI couldn't get an answer")
+    assert saved == text
+    assert len(model.seen) == 1
+
+
+def test_a_browser_that_leaves_does_not_keep_the_chat_locked(web: FakeWeb) -> None:
+    class SlowModel(ScriptedModel):
+        async def _agenerate(self, *args: Any, **kwargs: Any) -> ChatResult:
+            await asyncio.sleep(30)
+            raise AssertionError("the request should have been cancelled")
+
+    released: list[bool] = []
+    harness = Harness(web, SlowModel())
+    open_memory = harness.app.state.genie.open_memory
+
+    @asynccontextmanager
+    async def recorded(chat: str | None) -> AsyncIterator[memory.Memory]:
+        async with open_memory(chat) as opened:
+            try:
+                yield opened
+            finally:
+                # Closing a real connection has to wait, as this does.
+                await asyncio.sleep(0)
+                released.append(True)
+
+    harness.app.state.genie.open_memory = recorded
+    body = json.dumps({"conversation_id": "chat-1", "message": "hello"}).encode()
+    sent = [{"type": "http.request", "body": body}]
+
+    async def receive() -> dict[str, Any]:
+        if sent:
+            return sent.pop()
+        await asyncio.sleep(0.2)
+        return {"type": "http.disconnect"}
+
+    async def send(_: Any) -> None:
+        pass
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": "/agent/chat",
+        "raw_path": b"/agent/chat",
+        "query_string": b"",
+        "root_path": "",
+        "headers": [(b"content-type", b"application/json")]
+        + [(k.lower().encode(), v.encode()) for k, v in headers(ASHA).items()],
+        "client": ("test", 1),
+        "server": ("ai", 80),
+    }
+
+    async def run() -> None:
+        async with harness.app.router.lifespan_context(harness.app):
+            await asyncio.wait_for(harness.app(scope, receive, send), 10)
+
+    asyncio.run(run())
+    assert released == [True]
 
 
 async def say(client: httpx.AsyncClient, message: str, token: str = ASHA) -> list[dict[str, Any]]:
@@ -531,7 +649,7 @@ def test_dishes_with_allowed_allergens_are_labelled(web: FakeWeb, model: Scripte
             return events, (await read(client, "chat-1", ASHA)).json()
 
     events, history = asyncio.run(run())
-    text = [e for e in events if e["type"] == "token"][0]["text"]
+    text = "".join(e["text"] for e in events if e["type"] == "token")
     assert f"- {dish['name']}: " in text
     assert history["messages"][-1]["content"] == text
 
