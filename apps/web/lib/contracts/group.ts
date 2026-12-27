@@ -12,6 +12,8 @@ export const groupItemBody = z.strictObject({
 });
 
 export const groupPreviewBody = z.strictObject({
+  // The group version on screen: a preview never covers dishes the owner has not seen.
+  version: z.int().min(0),
   // Sent back to agree to a total above the consent threshold.
   acknowledged_total: rupees.optional(),
 });

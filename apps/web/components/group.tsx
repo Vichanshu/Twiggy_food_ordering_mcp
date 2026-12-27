@@ -18,6 +18,8 @@ type Menu = z.infer<typeof groupMenuResponse>;
 type Preview = z.infer<typeof groupPreviewResponse>;
 
 const POLL_MS = 4000;
+// Join answers that trying again would not change.
+const REFUSED = ["not_found", "forbidden", "validation_error"];
 
 // The address after # is never sent to a server, so no invitation lands in a log.
 const fromAddress = (name: string) => new URLSearchParams(location.hash.slice(1)).get(name);
@@ -37,8 +39,10 @@ async function openGroup(): Promise<string | null> {
       history.replaceState(null, "", `#id=${group_id}`);
       return group_id;
     } catch (error) {
-      const signedOut = error instanceof ApiError && error.code === "unauthorized";
-      if (!signedOut) sessionStorage.removeItem(INVITE_KEY);
+      // Kept after a network or server error, so that reloading tries again.
+      if (error instanceof ApiError && REFUSED.includes(error.code)) {
+        sessionStorage.removeItem(INVITE_KEY);
+      }
       throw error;
     }
   }
@@ -61,6 +65,11 @@ export function Group() {
   // A preview belongs to the dishes it was made from.
   const takeView = useCallback((next: View) => {
     setView((current) => {
+      // Versions only rise, and an ended group never reopens.
+      const late =
+        current &&
+        (next.version < current.version || (current.status !== "open" && next.status === "open"));
+      if (late) return current;
       if (current && next.version !== current.version) setPreview(null);
       return next;
     });
@@ -114,8 +123,14 @@ export function Group() {
 
   const review = (acknowledged_total?: number) =>
     act(async () => {
-      takeView(await api<View>(`/api/group/${id}`));
-      setPreview(await api<Preview>(`/api/group/${id}/preview`, "POST", { acknowledged_total }));
+      try {
+        const body = { version: view?.version, acknowledged_total };
+        setPreview(await api<Preview>(`/api/group/${id}/preview`, "POST", body));
+      } catch (error) {
+        // Show what changed before the owner tries again.
+        takeView(await api<View>(`/api/group/${id}`));
+        throw error;
+      }
     });
 
   const place = (confirmation_id: string) =>
@@ -317,6 +332,22 @@ export function Group() {
                   Review order
                 </button>
               )}
+            </section>
+          )}
+
+          {open && !menu && !loading && (
+            <section className="card flex flex-wrap items-center gap-2 p-4 text-sm">
+              <p>The menu did not load.</p>
+              <button
+                type="button"
+                className="button"
+                disabled={busy}
+                onClick={() =>
+                  act(async () => setMenu(await api<Menu>(`/api/group/${id}/menu`)))
+                }
+              >
+                Try again
+              </button>
             </section>
           )}
 

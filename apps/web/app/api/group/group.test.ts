@@ -121,8 +121,10 @@ describe.skipIf(!testServerUrl)("group orders", () => {
     call(addItem, who, { body: { dish_id, quantity } });
   const set = (who: Person, groupId: string, dish_id: string, quantity = 1, member_id?: string) =>
     call(itemRoute, who, { groupId, body: { dish_id, quantity, member_id } });
-  const preview = (who: Person, groupId: string, body = {}) =>
-    call(previewRoute, who, { groupId, body });
+  const preview = async (who: Person, groupId: string, body = {}) => {
+    const { version } = (await view(who, groupId)) as unknown as { version: number };
+    return call(previewRoute, who, { groupId, body: { version, ...body } });
+  };
   const place = (who: Person, groupId: string, confirmation_id: string) =>
     call(placeRoute, who, { groupId, body: { confirmation_id } });
   const view = (who: Person, groupId: string) => call(viewRoute, who, { groupId, method: "GET" });
@@ -168,6 +170,16 @@ describe.skipIf(!testServerUrl)("group orders", () => {
 
     const ready = await preview(owner, id);
     expect(ready).toMatchObject({ http: 200, total: 600 });
+  });
+
+  test("no preview of dishes the owner has not seen", async () => {
+    const friend = await person();
+    const { owner, id } = await group(friend);
+    const seen = (await view(owner, id)) as unknown as { version: number };
+    await set(friend, id, "PANEER");
+
+    expect((await preview(owner, id, { version: seen.version })).code).toBe("cart_changed");
+    expect((await preview(owner, id)).http).toBe(200);
   });
 
   test("friends add and remove only their own, and cannot order or manage", async () => {

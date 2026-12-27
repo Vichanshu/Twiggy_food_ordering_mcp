@@ -424,10 +424,13 @@ const fingerprint = (group: Group, items: { dish_id: string; unit_price: number 
 export async function previewGroup(
   userId: string,
   groupId: string,
-  { acknowledged_total }: z.output<typeof groupPreviewBody>,
+  { version, acknowledged_total }: z.output<typeof groupPreviewBody>,
 ) {
   return getDb().$transaction(async (tx) => {
     const group = await lockForOrder(tx, userId, groupId);
+    if (version !== group.version) {
+      throw apiError("cart_changed", "The dishes just changed. Look again, then review");
+    }
     const { profile, items, total, to, eta_minutes } = await checkGroup(tx, group);
 
     if (acknowledged_total !== undefined && acknowledged_total !== total) {

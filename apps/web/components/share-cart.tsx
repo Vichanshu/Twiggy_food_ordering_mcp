@@ -26,6 +26,10 @@ export function ShareCart({ open, hasItems }: { open: boolean; hasItems: boolean
     setBusy(true);
     setProblem("");
     try {
+      // Asked again here: the answer from when the cart opened may be old or missing.
+      const { group } = await api<z.infer<typeof currentGroupResponse>>("/api/group");
+      const question = "This ends your open group order, and its dishes are lost. Continue?";
+      if (group && !window.confirm(question)) return setBusy(false);
       const made = await api<z.infer<typeof groupLinkResponse>>("/api/group", "POST");
       router.push(`/group#id=${made.group_id}&invite=${made.token}`);
     } catch (error) {

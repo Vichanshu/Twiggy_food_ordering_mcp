@@ -466,13 +466,7 @@ export async function listOrders(userId: string, query: z.output<typeof orderPag
   const { page, limit, personal_only } = query;
   const db = getDb();
   // Genie learns habits from history, and a group order holds other people's choices.
-  const group = personal_only
-    ? await db.orderConfirmation.findMany({
-        where: { user_id: userId, snapshot: { path: ["group_id"], string_starts_with: "" } },
-        select: { id: true },
-      })
-    : [];
-  const where = { user_id: userId, confirmation_id: { notIn: group.map(({ id }) => id) } };
+  const where = { user_id: userId, ...(personal_only && { group: { is: null } }) };
   const [total, orders] = await Promise.all([
     db.order.count({ where }),
     db.order.findMany({

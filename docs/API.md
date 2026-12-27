@@ -1540,7 +1540,7 @@ Set the quantity of one dish. Members change their own dishes. The owner may als
 
 ### `POST /api/group/{id}/preview`
 
-Check the whole group order and get a confirmation. Owner only. Above 2000 rupees the answer is `consent_required` until `acknowledged_total` repeats the total.
+Check the whole group order and get a confirmation. Owner only. `version` is the group version the owner is looking at; if the dishes have changed since, the answer is `cart_changed`. Above 2000 rupees the answer is `consent_required` until `acknowledged_total` repeats the total.
 
 **Auth:** session. **Success:** 200. **Errors:** `unauthorized`, `validation_error`, `forbidden`, `not_found`, `cart_empty`, `cart_changed`, `total_changed`, `diet_conflict`, `allergen_conflict`, `restaurant_closed`, `different_city`, `budget_exceeded`.
 
