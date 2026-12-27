@@ -74,7 +74,9 @@ and names the order that already exists.
 
 **Token channels.** The cookie accepts only session tokens. `Authorization: Bearer` accepts only MCP and Genie tokens. A request with that header is judged by it alone.
 
-**Rate limits**, counted by each server instance: login 10 per account and 30 per address in 15 minutes, signup 10 per address per hour, new MCP tokens 10 per user per hour.
+**Rate limits**, counted by each server instance: login 10 per account and 30 per address in 15 minutes, signup 10 per address per hour, new MCP tokens 10 per user per hour, chat messages 20 per user per minute, and bearer-token requests 300 per user per minute. A limited token gets 429 `rate_limited` on any endpoint except `/api/auth/me`, so an MCP tool call answers with that error.
+
+**Request ids.** Every `/api` and `/mcp` response carries `X-Request-Id`, and both services log it. A caller may send its own (8 to 64 letters, digits or hyphens).
 
 ### `GET /api/health`
 

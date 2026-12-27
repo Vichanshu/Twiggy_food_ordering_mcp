@@ -102,11 +102,11 @@ The chat screen detects this and offers a reload; the cause is still unknown.
 Issues 13 (the Genie agent) and 14 (consent, confirmation, placement and
 cancelling, D29) are merged; production has its tables and migrations. Issue 15
 (the screens, D30) is merged (pull request 44). Issues 24 (regression tests,
-`scripts/test.sh`), 18 (agent evaluation, EVALUATION.md, D32) and 16 (live order
-status and the `/orders` history page, D31) are done; next is issue 19.
+`scripts/test.sh`), 18 (agent evaluation, EVALUATION.md, D32), 16 (live order
+status and the `/orders` history page, D31) and 17 (usual order, D34) are done. Issue 19 (D35)
+is in progress on `chore/19-security`: the hardening is built; the live checks come after merge.
 
-Planned, not yet done: move the web app, AI service and database to one AWS EC2
-server with Docker Compose, once the app is complete.
+Everything stays on Vercel; the planned AWS move was dropped (D35).
 
 On a slow database connection cart writes take 3 to 8 seconds, so the
 transaction limit is 15 seconds (Prisma's 5 failed with P2028).

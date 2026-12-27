@@ -2,11 +2,16 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vit
 import { POST as signup } from "@/app/api/auth/signup/route";
 import { POST as addToCart } from "@/app/api/cart/items/route";
 import { POST as chat } from "@/app/api/chat/route";
+import { POST as allowAllergens } from "@/app/api/internal/genie/allow-allergens/route";
+import { POST as allowNonveg } from "@/app/api/internal/genie/allow-nonveg/route";
+import { GET as blockedDishes } from "@/app/api/internal/genie/blocked-dishes/route";
+import { GET as context } from "@/app/api/internal/genie/context/route";
 import { GET as getConversation } from "@/app/api/conversations/[id]/route";
 import { POST as newConversation } from "@/app/api/conversations/route";
 import { POST as close } from "@/app/api/internal/genie/questions/close/route";
 import { POST as open } from "@/app/api/internal/genie/questions/route";
 import { POST as approve } from "@/app/api/internal/orders/approve/route";
+import { POST as consent } from "@/app/api/internal/orders/consent/route";
 import { POST as preview } from "@/app/api/orders/preview/route";
 import { POST as place } from "@/app/api/orders/route";
 import type { PrismaClient } from "@/generated/prisma/client";
@@ -231,5 +236,36 @@ describe.skipIf(!testServerUrl)("approval questions", () => {
     expect(await code(await order(mine.token, mine.confirmation_id))).toBe("allergen_conflict");
     expect(await db.order.count({ where: { user_id: mine.user.id } })).toBe(0);
     await db.dish.update({ where: { id: "DOSA" }, data: { allergens: [] } });
+  });
+
+  test("every internal endpoint refuses a caller without the service key", async () => {
+    const user = await newUser();
+    const genie = await genieChat(user);
+    const mcp = newToken("mcp");
+    await db.authToken.create({ data: { ...mcp.row, user_id: user.id } });
+    const endpoints = [
+      allowAllergens,
+      allowNonveg,
+      blockedDishes,
+      context,
+      open,
+      close,
+      consent,
+      approve,
+    ];
+
+    for (const endpoint of endpoints) {
+      const call = (headers: Record<string, string>) =>
+        endpoint(new Request(`${ORIGIN}/api/internal`, { headers }));
+      const bearer = { authorization: `Bearer ${genie.token}` };
+
+      expect((await call({})).status).toBe(401);
+      expect((await call({ cookie: user.cookie, "x-service-key": KEY })).status).toBe(401);
+      expect((await call(bearer)).status).toBe(403);
+      expect((await call({ ...bearer, "x-service-key": "wrong" })).status).toBe(403);
+      // An assistant's own token is refused even with the key.
+      const assistant = { authorization: `Bearer ${mcp.token}`, "x-service-key": KEY };
+      expect((await call(assistant)).status).toBe(403);
+    }
   });
 });

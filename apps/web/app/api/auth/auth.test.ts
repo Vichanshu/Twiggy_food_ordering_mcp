@@ -7,6 +7,7 @@ import { POST as createToken } from "@/app/api/auth/tokens/route";
 import { POST as revokeTokens } from "@/app/api/auth/tokens/revoke/route";
 import { GET as getProfile, PATCH as patchProfile } from "@/app/api/profile/route";
 import type { PrismaClient } from "@/generated/prisma/client";
+import { TOKEN_REQUESTS_PER_MINUTE } from "@/lib/auth/request";
 import { hashToken, newToken } from "@/lib/auth/tokens";
 import { meResponse, profileResponse, userResponse } from "@/lib/contracts/auth";
 import { resetRateLimits } from "@/lib/rate-limit";
@@ -410,5 +411,26 @@ describe.skipIf(!testServerUrl)("authentication and profiles", () => {
         expect(question.status).toBe(voided ? "closed" : "open");
       }
     });
+  });
+
+  test("one user's tokens are slowed down once they pass the limit", async () => {
+    const bearerOf = async () => {
+      const { cookie } = await account();
+      const { token } = await (await call(createToken, "POST", { cookie })).json();
+      return token as string;
+    };
+    const [busy, other] = [await bearerOf(), await bearerOf()];
+
+    for (let count = 0; count < TOKEN_REQUESTS_PER_MINUTE; count += 1) {
+      expect((await call(getProfile, "GET", { bearer: busy })).status).toBe(200);
+    }
+    const refused = await call(getProfile, "GET", { bearer: busy });
+    expect(await codeOf(refused)).toBe("rate_limited");
+    expect((await call(getProfile, "GET", { bearer: other })).status).toBe(200);
+    // The MCP server still learns whose token it is, so the tool answers the refusal.
+    const whoAmI = new Request(`${ORIGIN}/api/auth/me`, {
+      headers: { authorization: `Bearer ${busy}` },
+    });
+    expect((await me(whoAmI)).status).toBe(200);
   });
 });

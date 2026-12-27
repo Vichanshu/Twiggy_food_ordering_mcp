@@ -4,8 +4,11 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { apiError } from "@/lib/api";
 import { findIdentity, type Identity, SESSION_SECONDS } from "@/lib/auth/tokens";
 import { getDb } from "@/lib/db";
+import { rateLimit } from "@/lib/rate-limit";
 
 const COOKIE = "session";
+// Far above what an assistant needs, and low enough to stop a runaway loop.
+export const TOKEN_REQUESTS_PER_MINUTE = 300;
 
 export function sessionCookie(token: string, maxAge = SESSION_SECONDS): string {
   return `${COOKIE}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
@@ -61,6 +64,11 @@ export async function requireToken(request: Request): Promise<Identity> {
   const token = /^Bearer (\S+)$/i.exec(header)?.[1];
   const identity = token && (await findIdentity(getDb(), token, ["mcp", "genie"]));
   if (!identity) throw unauthorized();
+  // Covers MCP tool calls, which all come through here. The MCP server's own
+  // "who is this" check is not counted: a refusal there would look like a crash.
+  if (new URL(request.url).pathname !== "/api/auth/me") {
+    rateLimit(`api:${identity.userId}`, TOKEN_REQUESTS_PER_MINUTE, 1);
+  }
   return identity;
 }
 

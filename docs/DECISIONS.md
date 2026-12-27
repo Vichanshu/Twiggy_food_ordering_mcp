@@ -370,3 +370,16 @@ phrases is used. The limit: after the one reminder, the choice rests on the mode
 
 **Why:** counting in code is easy to explain and test, and needs no new table. Saved preferences
 cannot yet be viewed or deleted.
+
+## D35. Stay on Vercel; production hardening (2026-12-27)
+
+**Decision:** Approved by the owner.
+
+- The planned move to AWS is dropped. It would have helped little beyond the first database call.
+- Every `/api` and `/mcp` request has an id, logged by both services. Logs hold the method, path,
+  status and id, never the query, body or a token.
+- The web app sends the usual security headers. Its content policy only blocks framing, plugins
+  and foreign form targets; a script policy would need a per-request nonce.
+- Bearer tokens are limited to 300 requests per user per minute. The count is per server
+  instance, so it stops a runaway loop rather than enforcing an exact quota. A shared store was
+  not added.

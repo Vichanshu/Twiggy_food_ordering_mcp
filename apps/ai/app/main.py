@@ -10,7 +10,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langsmith import Client
 
-from app import db
+from app import db, request_id
 from app.agent import api as agent_api
 from app.agent.memory import open_memory
 from app.config import Settings, get_settings
@@ -66,7 +66,12 @@ def create_app(
     genie: agent_api.Genie | None = None,
 ) -> FastAPI:
     # Tests pass a transport that answers in place of the web app.
-    web = httpx.AsyncClient(base_url=settings.web_base_url, timeout=30, transport=transport)
+    web = httpx.AsyncClient(
+        base_url=settings.web_base_url,
+        timeout=30,
+        transport=transport,
+        event_hooks={"request": [request_id.forward]},
+    )
     mcp_server = create_mcp_server(settings, web)
     mcp_app = mcp_server.streamable_http_app()
 
@@ -76,6 +81,7 @@ def create_app(
             yield
 
     app = FastAPI(title="Twiggy AI service", lifespan=lifespan)
+    app.add_middleware(request_id.RequestId)
     app.include_router(router)
     app.include_router(agent_api.router)
     app.state.genie = genie or agent_api.Genie(
@@ -90,4 +96,5 @@ def create_app(
     return app
 
 
+request_id.log_to_console()
 app = create_app(get_settings())

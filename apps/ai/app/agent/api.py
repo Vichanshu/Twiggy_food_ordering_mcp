@@ -23,6 +23,7 @@ from langgraph.types import Command
 from langsmith import Client
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app import request_id
 from app.agent import ordering
 from app.agent.graph import RECURSION_LIMIT, build_graph
 from app.agent.memory import ChatBusy, Memory
@@ -120,7 +121,7 @@ async def run_context(
     connection: StreamableHttpConnection = {
         "transport": "streamable_http",
         "url": f"{genie.settings.web_base_url.rstrip('/')}/mcp",
-        "headers": {"Authorization": authorization},
+        "headers": {"Authorization": authorization, request_id.HEADER: request_id.current.get()},
     }
     if genie.mcp_client is not None:
         connection["httpx_client_factory"] = genie.mcp_client
