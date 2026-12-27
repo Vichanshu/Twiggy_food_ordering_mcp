@@ -356,3 +356,17 @@ dropped: it often left the quote out, and Genie refused to choose when told to. 
 phrases is used. The limit: after the one reminder, the choice rests on the model.
 
 **Also:** a search matches a name holding every word of the query, in any order.
+
+## D34. "My usual" and remembered tastes (2026-12-27)
+
+**Decision:** Approved by the owner.
+
+- The usual is the order placed most often among the latest 20: same restaurant, dishes and
+  quantities. Cancelled orders do not count, and a tie goes to the latest.
+- Code works it out and hands it to the model. Its dishes are added through the normal cart
+  checks and still need a confirmation.
+- Only lasting tastes the user states are remembered. The newest is listed first and wins.
+- The profile's diet and allergies override both.
+
+**Why:** counting in code is easy to explain and test, and needs no new table. Saved preferences
+cannot yet be viewed or deleted.

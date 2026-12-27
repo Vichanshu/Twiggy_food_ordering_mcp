@@ -7,6 +7,7 @@ import asyncio
 import json
 import logging
 import re
+from collections import Counter
 from typing import Any
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolCall, ToolMessage
@@ -192,6 +193,31 @@ def summarise(name: str, reply: dict[str, Any], ok: bool) -> str:
     if name == "preview_order":
         return f"Total Rs {reply.get('total', 0)}: {reply.get('status', '')}"
     return "Done"
+
+
+def usual_order(orders: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The order placed most often, from orders given newest first. Two orders are
+    the same with the same restaurant, dishes and quantities. A cancelled order
+    does not count, and a tie goes to the most recent."""
+    kept = [order for order in orders if order["status"] != "CANCELLED"]
+    if not kept:
+        return None
+
+    def contents(order: dict[str, Any]) -> tuple[Any, ...]:
+        lines = sorted((item["dish_id"], item["quantity"]) for item in order["items"])
+        return (order["restaurant"]["id"], *lines)
+
+    times = Counter(contents(order) for order in kept)
+    # max keeps the first of equals, which is the most recent.
+    usual = max(kept, key=lambda order: times[contents(order)])
+    return {
+        "restaurant": usual["restaurant"],
+        "items": [
+            {name: item[name] for name in ("dish_id", "name", "quantity")}
+            for item in usual["items"]
+        ],
+        "times_ordered": times[contents(usual)],
+    }
 
 
 def turn_warning(messages: list[AnyMessage], allowed: list[str], reply: str = "") -> str:
