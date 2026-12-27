@@ -34,12 +34,17 @@ export function asksAboutCart(text: string) {
   return /\b(cart|basket)\b/i.test(text);
 }
 
+type Line = { dish_id: string; quantity: number };
+
 /**
- * Whether something was just put in the cart. `before` is the last version seen,
- * or undefined on the first load.
+ * Whether something was just put in the cart. `before` is what it held when last
+ * seen, or undefined on the first load. Removing something does not count.
  */
-export function hasNewItems(before: number | undefined, cart: { version: number; items: unknown[] }) {
-  return cart.items.length > 0 && (before === undefined || cart.version > before);
+export function hasNewItems(before: Line[] | undefined, items: Line[]) {
+  return items.some((item) => {
+    const had = before?.find((line) => line.dish_id === item.dish_id);
+    return item.quantity > (had?.quantity ?? 0);
+  });
 }
 
 /** A button for this question would now be refused, so it is not offered. */

@@ -1,5 +1,9 @@
+import { useEffect, useRef } from "react";
 import { Cart, type CartData } from "@/components/cart";
 import { CloseIcon } from "@/components/icons";
+
+// Below this width the cart lies over the chat.
+export const WIDE_SCREEN = "(min-width: 1024px)";
 
 /**
  * Beside the chat on a wide screen, pushing it left. Over it on a phone. It stays
@@ -14,6 +18,16 @@ export function CartPanel({
   open: boolean;
   onClose: () => void;
 }) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+
+  // Over the chat, the keyboard must not stay in a box that is now hidden behind it.
+  useEffect(() => {
+    if (!open || window.matchMedia(WIDE_SCREEN).matches) return;
+    const previous = document.activeElement as HTMLElement | null;
+    closeButton.current?.focus();
+    return () => previous?.focus();
+  }, [open]);
+
   return (
     <aside
       aria-label="Cart"
@@ -27,7 +41,13 @@ export function CartPanel({
       <div className="flex h-full w-[85vw] max-w-sm flex-col lg:w-88 lg:max-w-none">
         <header className="flex items-center justify-between px-5 py-3">
           <h2 className="font-semibold">Your cart</h2>
-          <button type="button" className="icon-button" aria-label="Close cart" onClick={onClose}>
+          <button
+            ref={closeButton}
+            type="button"
+            className="icon-button"
+            aria-label="Close cart"
+            onClick={onClose}
+          >
             <CloseIcon />
           </button>
         </header>

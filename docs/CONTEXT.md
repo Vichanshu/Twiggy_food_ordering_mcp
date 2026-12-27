@@ -56,7 +56,7 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
 | GitHub issues 1 to 26 (`Vichanshu/Twiggy_food_ordering_mcp`) | Tasks, acceptance criteria, dependencies |
 - Screens: a new chat starts with the message box centred; the cart is a panel on the right that
   opens when items are added or the cart is asked about, and stays until closed; the city can be
-  changed from the chat header.
+  changed from the chat header, which empties the cart.
 
 ## Current state (2026-12-25)
 

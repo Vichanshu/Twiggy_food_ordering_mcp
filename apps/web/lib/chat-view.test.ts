@@ -79,12 +79,15 @@ test("a question is outdated once it expires or the cart changes", () => {
   expect(isOutdated(question, 4, before + 120_000)).toBe(true);
 });
 
-test("the cart is shown when something is put in it, not on every poll", () => {
-  const filled = { version: 3, items: [{}] };
-  expect(hasNewItems(undefined, filled)).toBe(true);
-  expect(hasNewItems(2, filled)).toBe(true);
-  expect(hasNewItems(3, filled)).toBe(false);
-  expect(hasNewItems(2, { version: 3, items: [] })).toBe(false);
+test("the cart is shown when something is put in it, not on every change", () => {
+  const two = [{ dish_id: "D1", quantity: 2 }];
+  expect(hasNewItems(undefined, two)).toBe(true);
+  expect(hasNewItems([], two)).toBe(true);
+  expect(hasNewItems([{ dish_id: "D1", quantity: 1 }], two)).toBe(true);
+  expect(hasNewItems([{ dish_id: "D2", quantity: 2 }], two)).toBe(true);
+  expect(hasNewItems(two, two)).toBe(false);
+  expect(hasNewItems(two, [{ dish_id: "D1", quantity: 1 }])).toBe(false);
+  expect(hasNewItems(two, [])).toBe(false);
 });
 
 test("a question about the cart is recognised", () => {

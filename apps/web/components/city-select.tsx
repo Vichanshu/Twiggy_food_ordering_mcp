@@ -8,31 +8,63 @@ import { CITIES } from "@/lib/rules/normalise";
 
 type Profile = z.infer<typeof profileResponse>;
 
+async function currentUserId() {
+  return (await api<{ user: { id: string } }>("/api/auth/me")).user.id;
+}
+
 /** Where the food goes. Changing it saves the city to the profile. */
-export function CitySelect({ disabled, onChange }: { disabled: boolean; onChange: () => void }) {
+export function CitySelect({
+  disabled,
+  onSaving,
+  onChange,
+}: {
+  disabled: boolean;
+  onSaving: (saving: boolean) => void;
+  onChange: () => void;
+}) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [saving, setSaving] = useState(false);
+  const [owner, setOwner] = useState("");
 
   useEffect(() => {
-    api<Profile>("/api/profile")
-      .then(setProfile)
+    Promise.all([currentUserId(), api<Profile>("/api/profile")])
+      .then(([userId, loaded]) => {
+        setOwner(userId);
+        setProfile(loaded);
+      })
       .catch(() => {
         // Without the profile there is nothing to show; the profile page still works.
       });
   }, []);
 
+  async function save(city: string) {
+    // Another tab may have signed in as someone else. This page is then theirs to reload.
+    if ((await currentUserId()) !== owner) return location.reload();
+    // Read again: either may have changed since this page opened.
+    const [latest, cart] = await Promise.all([
+      api<Profile>("/api/profile"),
+      api<{ items: unknown[] }>("/api/cart"),
+    ]);
+    setProfile(latest);
+    // The server drops what belongs to the old city, so say so first.
+    const lost = [
+      cart.items.length > 0 && "your cart will be emptied",
+      latest.address && "your saved address will be cleared",
+    ].filter(Boolean);
+    if (lost.length && !confirm(`Change to ${city}? If you do, ${lost.join(" and ")}.`)) return;
+    setProfile(await api<Profile>("/api/profile", "PATCH", { city }));
+    onChange();
+  }
+
   async function choose(city: string) {
-    // The server drops the old city's address, so say so first.
-    if (profile?.address && !confirm(`Change to ${city}? Your saved address will be cleared.`)) {
-      return;
-    }
     setSaving(true);
+    onSaving(true);
     try {
-      setProfile(await api<Profile>("/api/profile", "PATCH", { city }));
-      onChange();
+      await save(city);
     } catch (error) {
       alert(message(error));
     }
+    onSaving(false);
     setSaving(false);
   }
 

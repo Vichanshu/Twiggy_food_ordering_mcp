@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CartData } from "@/components/cart";
-import { CartPanel } from "@/components/cart-panel";
+import { CartPanel, WIDE_SCREEN } from "@/components/cart-panel";
 import { CitySelect } from "@/components/city-select";
 import { CartIcon, SendIcon } from "@/components/icons";
 import { ActiveOrders } from "@/components/orders";
@@ -22,8 +22,6 @@ import { api, failure, message } from "@/lib/client";
 const CART_POLL_MS = 5000;
 // How long to wait for a reply to start.
 const START_MS = 90_000;
-// Below this width the cart covers the chat, so it does not open by itself.
-const WIDE_SCREEN = "(min-width: 1024px)";
 
 const SUGGESTIONS = [
   "A vegetarian dinner under ₹350",
@@ -63,6 +61,7 @@ export function Chat() {
   // The history has been read, so an empty screen really is a new chat.
   const [ready, setReady] = useState(false);
   const cartVersion = useRef<number>(undefined);
+  const cartItems = useRef<CartData["items"]>(undefined);
   // Set at once, so two quick presses cannot both send.
   const sending = useRef(false);
   const bottom = useRef<HTMLDivElement>(null);
@@ -72,7 +71,10 @@ export function Chat() {
     const before = cartVersion.current;
     if (before !== undefined && next.version < before) return;
     cartVersion.current = next.version;
-    if (hasNewItems(before, next) && window.matchMedia(WIDE_SCREEN).matches) setCartOpen(true);
+    // A phone's cart would cover the chat, so there it does not open by itself.
+    const added = hasNewItems(cartItems.current, next.items);
+    cartItems.current = next.items;
+    if (added && window.matchMedia(WIDE_SCREEN).matches) setCartOpen(true);
     setCart((current) => (current && next.version < current.version ? current : next));
   }, []);
 
@@ -163,6 +165,8 @@ export function Chat() {
       setItems([]);
       setQuestion(null);
       setProblem("");
+      // The first chat may have failed to load.
+      setReady(true);
     } catch (error) {
       setProblem(message(error));
     }
@@ -258,6 +262,10 @@ export function Chat() {
             </h1>
             <CitySelect
               disabled={busy}
+              // Nothing is sent meanwhile: a late answer would take away a newer question.
+              onSaving={(saving) => {
+                sending.current = saving;
+              }}
               onChange={() => {
                 // A changed profile voids any order waiting for a yes.
                 setQuestion(null);
@@ -292,116 +300,119 @@ export function Chat() {
           </nav>
         </header>
 
-        <main className={`flex min-h-0 flex-1 flex-col ${fresh ? "justify-center pb-24" : ""}`}>
-          <ActiveOrders />
-          <div
-            className={fresh ? "px-4 pb-6 text-center" : "flex-1 overflow-y-auto px-4 py-4"}
-            aria-live="polite"
-          >
-            {fresh ? (
-              <p className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                What would you like to eat?
-              </p>
-            ) : (
-              <div className="mx-auto max-w-3xl space-y-4">
-                {items.map((item, index) => (
-                  <Entry key={index} item={item} />
-                ))}
+        <main className={`flex min-h-0 flex-1 flex-col ${fresh ? "overflow-y-auto" : ""}`}>
+          {/* Auto margins centre a new chat, and still let a short screen scroll to all of it. */}
+          <div className={fresh ? "my-auto pb-24" : "flex min-h-0 flex-1 flex-col"}>
+            <ActiveOrders />
+            <div
+              className={fresh ? "px-4 pb-6 text-center" : "flex-1 overflow-y-auto px-4 py-4"}
+              aria-live="polite"
+            >
+              {fresh ? (
+                <p className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                  What would you like to eat?
+                </p>
+              ) : (
+                <div className="mx-auto max-w-3xl space-y-4">
+                  {items.map((item, index) => (
+                    <Entry key={index} item={item} />
+                  ))}
 
-                {question && (
-                  <div className="card flex flex-wrap items-center gap-2 p-4">
-                    {/* Shown from the question itself, which may be newer than the text above. */}
-                    {question.type === "confirmation_required" && (
-                      <p className="w-full text-sm">
-                        {question.summary.restaurant.name}:{" "}
-                        {question.summary.items
-                          .map((item) => `${item.quantity} × ${item.name}`)
-                          .join(", ")}
-                      </p>
-                    )}
-                    <button
-                      type="button"
-                      className="button button-primary"
-                      disabled={busy || outdated}
-                      onClick={() =>
-                        press(question.type === "consent_required" ? "consent" : "confirm")
-                      }
-                    >
-                      {question.type === "consent_required"
-                        ? `Agree to ₹${question.total}`
-                        : `Confirm order · ₹${question.summary.total}`}
-                    </button>
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={busy || outdated}
-                      onClick={() => press("reject")}
-                    >
-                      Reject
-                    </button>
-                    {outdated && (
-                      <p className="text-sm opacity-70">
-                        Your cart changed or time ran out. Ask to order again.
-                      </p>
-                    )}
-                  </div>
-                )}
-                {busy && <p className="animate-pulse text-sm opacity-70">Genie is working…</p>}
-                {problem && (
-                  <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-red-600">
-                    <p>{problem}</p>
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={busy}
-                      onClick={() => (chatId ? void show(chatId) : void openLatest())}
-                    >
-                      Reload chat
-                    </button>
-                  </div>
-                )}
-                <div ref={bottom} />
+                  {question && (
+                    <div className="card flex flex-wrap items-center gap-2 p-4">
+                      {/* Shown from the question itself, which may be newer than the text above. */}
+                      {question.type === "confirmation_required" && (
+                        <p className="w-full text-sm">
+                          {question.summary.restaurant.name}:{" "}
+                          {question.summary.items
+                            .map((item) => `${item.quantity} × ${item.name}`)
+                            .join(", ")}
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        className="button button-primary"
+                        disabled={busy || outdated}
+                        onClick={() =>
+                          press(question.type === "consent_required" ? "consent" : "confirm")
+                        }
+                      >
+                        {question.type === "consent_required"
+                          ? `Agree to ₹${question.total}`
+                          : `Confirm order · ₹${question.summary.total}`}
+                      </button>
+                      <button
+                        type="button"
+                        className="button"
+                        disabled={busy || outdated}
+                        onClick={() => press("reject")}
+                      >
+                        Reject
+                      </button>
+                      {outdated && (
+                        <p className="text-sm opacity-70">
+                          Your cart changed or time ran out. Ask to order again.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {busy && <p className="animate-pulse text-sm opacity-70">Genie is working…</p>}
+                  {problem && (
+                    <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-red-600">
+                      <p>{problem}</p>
+                      <button
+                        type="button"
+                        className="button"
+                        disabled={busy}
+                        onClick={() => (chatId ? void show(chatId) : void openLatest())}
+                      >
+                        Reload chat
+                      </button>
+                    </div>
+                  )}
+                  <div ref={bottom} />
+                </div>
+              )}
+            </div>
+
+            {/* Always the same element, so typing keeps its focus when the chat starts. */}
+            <form onSubmit={submit} className="px-4 pb-3">
+              <div className="mx-auto flex max-w-3xl items-center gap-2 rounded-full border border-foreground/15 bg-surface py-1.5 pr-1.5 pl-5 shadow-sm focus-within:border-orange-600">
+                <input
+                  className="min-w-0 flex-1 bg-transparent py-1.5 text-base outline-none"
+                  aria-label="Message"
+                  placeholder="Message Genie"
+                  maxLength={2000}
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                />
+                <button
+                  type="submit"
+                  aria-label="Send"
+                  className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-orange-600 text-white disabled:cursor-not-allowed disabled:opacity-40"
+                  disabled={busy || !chatId || !input.trim()}
+                >
+                  <SendIcon />
+                </button>
+              </div>
+            </form>
+
+            {fresh && (
+              <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2 px-4">
+                {SUGGESTIONS.map((text) => (
+                  <button
+                    key={text}
+                    type="button"
+                    className="button rounded-full font-normal"
+                    disabled={!chatId}
+                    onClick={() => void send({ message: text }, text)}
+                  >
+                    {text}
+                  </button>
+                ))}
               </div>
             )}
           </div>
-
-          {/* Always the same element, so typing keeps its focus when the chat starts. */}
-          <form onSubmit={submit} className="px-4 pb-3">
-            <div className="mx-auto flex max-w-3xl items-center gap-2 rounded-full border border-foreground/15 bg-surface py-1.5 pr-1.5 pl-5 shadow-sm focus-within:border-orange-600">
-              <input
-                className="min-w-0 flex-1 bg-transparent py-1.5 text-base outline-none"
-                aria-label="Message"
-                placeholder="Message Genie"
-                maxLength={2000}
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-              />
-              <button
-                type="submit"
-                aria-label="Send"
-                className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-orange-600 text-white disabled:cursor-not-allowed disabled:opacity-40"
-                disabled={busy || !chatId || !input.trim()}
-              >
-                <SendIcon />
-              </button>
-            </div>
-          </form>
-
-          {fresh && (
-            <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2 px-4">
-              {SUGGESTIONS.map((text) => (
-                <button
-                  key={text}
-                  type="button"
-                  className="button rounded-full font-normal"
-                  disabled={!chatId}
-                  onClick={() => void send({ message: text }, text)}
-                >
-                  {text}
-                </button>
-              ))}
-            </div>
-          )}
         </main>
       </div>
 
