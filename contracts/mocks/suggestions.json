@@ -1,0 +1,15 @@
+{
+  "city": "Pune",
+  "meal": "evening",
+  "weather": "rainy",
+  "dishes": [
+    {
+      "dish_id": "D0001",
+      "name": "Vada Pav",
+      "restaurant_id": "R001",
+      "restaurant_name": "Spice Garden",
+      "price": 60,
+      "eta_minutes": 25
+    }
+  ]
+}

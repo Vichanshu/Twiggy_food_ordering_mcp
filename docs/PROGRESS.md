@@ -370,5 +370,12 @@ deployed site.
 Built on `feat/22-group-ordering` (D39). On a local database: web 452 tests and AI 330 tests pass,
 the 68 public MCP cases pass, and the production build succeeds. In a browser, an owner shared a
 cart, a friend with a dairy allergy signed up from the link and got a menu without dairy, added a
-dish, and the owner placed the order for both. Not tried on the live site; the production database
-does not have the new migration yet.
+dish, and the owner placed the order for both. Merged, with the review fixes, and the migration is
+applied in production. Not yet tried by two users on the live site.
+
+## Issue 25: suggestions by time and weather (2026-12-27)
+
+Built on `feat/25-suggestions` (D40). Tests cover each meal time, rain and heat, five kinds of
+weather failure, diet, allergy, budget and cart restrictions, and the per-city cache; all 452 web
+and 330 AI tests pass on a local database. In a browser with the real weather service and model,
+tapping a suggestion added that dish. Not tried on the live site.

@@ -231,6 +231,15 @@ owner's cart into the group. `lib/group.ts` holds the rules:
   `#`. They end with the group (two hours), and the owner can replace them.
 - The endpoints take a browser session only.
 
+## Suggestions
+
+`GET /api/suggestions` (D40) picks up to four dishes for a new chat. The time
+in India and the weather choose which dish names to look for
+(`lib/rules/moment.ts`); the dishes come from the city's open restaurants and pass
+the same safety rules as ordering, plus the profile budget and the cart's
+restrictions. Open-Meteo gets the middle of the city only. Its answer is cached per
+city for 30 minutes; after 2 seconds or any failure the time of day is used alone.
+
 ## Screens
 
 `apps/web` has `/signup`, `/login`, `/profile` (with MCP tokens) and one chat on

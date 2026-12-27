@@ -8,6 +8,7 @@ import { CitySelect } from "@/components/city-select";
 import { CartIcon, MicIcon, SendIcon } from "@/components/icons";
 import { hush, listen, speaker, unlockSpeech } from "@/lib/voice";
 import { ActiveOrders } from "@/components/orders";
+import { Suggestions } from "@/components/suggestions";
 import {
   applyEvent,
   asksAboutCart,
@@ -23,13 +24,6 @@ import { api, failure, message } from "@/lib/client";
 const CART_POLL_MS = 5000;
 // How long to wait for a reply to start.
 const START_MS = 90_000;
-
-const SUGGESTIONS = [
-  "A vegetarian dinner under ₹350",
-  "Something spicy that arrives in 30 minutes",
-  "A dessert under ₹150",
-  "What is in my cart?",
-];
 
 const TOOL_NAMES: Record<string, string> = {
   search_restaurants: "Searching restaurants",
@@ -65,6 +59,7 @@ export function Chat() {
   const [writing, setWriting] = useState(false);
   // Raised to listen again when a recording held no words.
   const [round, setRound] = useState(0);
+  const [cityRound, setCityRound] = useState(0);
   // The history has been read, so an empty screen really is a new chat.
   const [ready, setReady] = useState(false);
   const cartVersion = useRef<number>(undefined);
@@ -364,6 +359,7 @@ export function Chat() {
                 setQuestion(null);
                 endVoice();
                 void refreshCart();
+                setCityRound((n) => n + 1);
               }}
             />
           </div>
@@ -526,19 +522,12 @@ export function Chat() {
             </form>
 
             {fresh && (
-              <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2 px-4">
-                {SUGGESTIONS.map((text) => (
-                  <button
-                    key={text}
-                    type="button"
-                    className="button rounded-full font-normal"
-                    disabled={!chatId}
-                    onClick={() => void send({ message: text }, text)}
-                  >
-                    {text}
-                  </button>
-                ))}
-              </div>
+              <Suggestions
+                // Asked for again when the city changes.
+                key={cityRound}
+                disabled={!chatId}
+                onPick={(text) => void send({ message: text }, text)}
+              />
             )}
           </div>
         </main>

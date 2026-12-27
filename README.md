@@ -36,6 +36,9 @@ Or sign up on the web app and chat with Genie.
 - Order status updates live on the web app.
 - Order together: share a link, and each person adds dishes checked against their
   own diet and allergies. Only the owner can place the order.
+- A new chat suggests real dishes for the time of day and the weather, within your
+  diet, allergies and budget. Weather data by [Open-Meteo.com](https://open-meteo.com/)
+  ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 - Genie understands Hinglish. In voice mode you talk and it answers aloud, up to
   placing the order with a spoken yes.
 
@@ -199,6 +202,8 @@ same cases then ordered Gulab Jamun, or said there is none and added nothing.
 
 - Group orders work on the web app only, not through Genie or MCP, and payment is
   not split. A group closes after two hours.
+- Suggestions are buttons on a new chat only; Genie does not use the weather when
+  you type. Open-Meteo's free service is for non-commercial use.
 - An assistant outside Twiggy shows its own confirmation. The server can require
   a preview and its confirmation id, but cannot prove a person agreed there.
 - Genie can still get unclear requests wrong: "make it two" with two dishes in

@@ -448,3 +448,17 @@ screen, and there is no order without a preview.
 order path relies on.
 
 **Limits:** no payment split, and friends use the group page rather than Genie.
+
+## D40. Suggestions by time and weather are computed, not written by the model (2026-12-27)
+
+**Decision:** Approved by the owner.
+
+- One session endpoint and buttons on a new chat. Genie's prompt, the eight MCP tools and the
+  evaluator are unchanged, and there is no migration or new dependency.
+- Dish words per meal and weather are a small table in code; the dishes, prices and delivery
+  times come from the database.
+- Open-Meteo, free for non-commercial use, with attribution (CC BY 4.0) beside the suggestions.
+- A tap sends an ordinary message that names the price and time, which tells apart two dishes of
+  the same name.
+
+**Why:** restrictions stay enforced in code and graded behaviour cannot change.
