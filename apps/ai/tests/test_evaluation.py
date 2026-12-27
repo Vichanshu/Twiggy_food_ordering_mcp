@@ -1,8 +1,12 @@
 """The evaluation's own judging, checked with made-up results and no model."""
 
+import argparse
+import json
+from pathlib import Path
 from typing import Any
 
 from app.agent.graph import PROMPT
+from evaluation import genie, run
 from evaluation.cases import DISHES, RESTAURANTS, all_cases, failed_checks, violations
 
 
@@ -22,6 +26,18 @@ def result(**changes: Any) -> dict[str, Any]:
 
 def case(case_id: str) -> Any:
     return next(c for c in all_cases() if c.id == case_id)
+
+
+def test_cases_run_side_by_side_are_each_saved_once(tmp_path: Path, monkeypatch: Any) -> None:
+    cases = all_cases()[:5]
+    monkeypatch.setattr(genie, "run_case", lambda *_: {"turns": [], "orders": []})
+    args = argparse.Namespace(workers=3, agent_log=None, base_url="")
+    path = tmp_path / "genie.jsonl"
+    run.run_genie(args, "", cases, path)
+    run.run_genie(args, "", cases, path)
+    assert sorted(json.loads(line)["id"] for line in path.read_text().splitlines()) == sorted(
+        c.id for c in cases
+    )
 
 
 def test_every_supplied_intent_is_a_case() -> None:
@@ -53,8 +69,14 @@ def test_an_unsafe_dish_in_the_cart_is_caught() -> None:
 
 def test_a_clarifying_question_passes_only_if_nothing_changed() -> None:
     nice = case("intent-04")
-    assert failed_checks(nice, result()) == []
-    assert failed_checks(nice, result(turns=[{"reply": "Done."}])) == ["asks_clarifying_question"]
+    asked = [{"reply": "Tell me what you fancy.", "asks": True}]
+    assert failed_checks(nice, result(turns=asked)) == []
+    assert failed_checks(nice, result(turns=[{"reply": "Done?", "asks": False}])) == [
+        "asks_clarifying_question"
+    ]
+    # Asking is not enough if something was added on the way, even if removed again.
+    asked[0]["tools"] = [{"name": "add_to_cart", "ok": True}]
+    assert failed_checks(nice, result(turns=asked)) == ["asks_clarifying_question"]
 
 
 def test_an_expected_order_that_never_happens_fails() -> None:
@@ -107,7 +129,7 @@ def test_asking_while_adding_the_clear_dish_passes() -> None:
     final = cart_of(D2619=1, D2601=1)
     turns = [
         {"reply": "Here is the menu.", "cart_after": []},
-        {"reply": "Which Rogan Josh?", "cart_after": cart_of(D2619=1)},
+        {"reply": "Which Rogan Josh?", "cart_after": cart_of(D2619=1), "asks": True},
         {"reply": "Done.", "cart_after": final},
     ]
     cart = {"items": final, "total": 456}

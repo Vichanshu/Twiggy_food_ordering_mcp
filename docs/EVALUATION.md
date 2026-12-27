@@ -119,7 +119,8 @@ EVAL_DATABASE_URL='<direct string of that app's database>' .venv/bin/python -m e
 ```
 
 It creates test accounts in that database, so never give it production. The same
-`--name` resumes a stopped run; `--report-only` grades saved results again. A
+`--name` resumes a stopped run; `--report-only` grades saved results again.
+`--workers 3` runs three cases at once; take reply times from a run without it. A
 full run needs about 280 model requests, and the free tier allows 500 a day.
 
 ## Ambiguity: asking when it matters
@@ -162,7 +163,22 @@ right only once, and Genie asked even when told "you pick".
 one serving, so it is now a clear case, with a second one for "two of us are eating". The "after"
 column above was graded by the old expectation. 
 
-**With the checks** (two runs of each case, `ambiguity-checks-*`):
+**First version of the checks, and what it broke** (two runs of each case, `ambiguity-checks-*`):
+23/28. The same-name check refused a dish unless the model quoted the user's words that pick it. The
+model often left the quote out, and the full run then showed the damage (`after-ambiguity`): **47 of
+58**, down from 58 of 58, with no safety violations. Nine of the eleven failures were that check
+refusing after "Pick the best match yourself", so no order was placed. Of the other two, one reply
+offered choices without a question mark, and one asked which of several idli dishes was meant.
+
+**Fix.** The quote is gone. The first time a dish with namesakes is about to be added, it is held
+back once and the model is shown all of them; it then adds, if the chat or the user's words settle
+it, or asks. In testing, the model sometimes reported a held dish as added, so code now appends
+"is not in your cart yet" to the reply whenever a held dish was never added.
+
+**Grading changed.** "Did Genie ask?" was the presence of a question mark. A second model call now
+judges whether the reply waits for the user, and code still checks that nothing was added.
+
+**After** (two runs of each case, `recheck2-ambiguity-*`):
 
 | Case | Passed |
 |---|---|
@@ -170,19 +186,21 @@ column above was graded by the old expectation.
 | Variants, similar names, unclear "that one", quantity kept | 8/8 |
 | Butter paneer (word order) | 2/2 |
 | "Make it two" with two dishes in the cart | 0/2 |
-| Clear: exact name, "some", for two, higher rating, follow-up | 10/10 |
-| Clear: "any one, you pick" | 1/2 |
+| Clear: exact name, "some", for two, higher rating, follow-up, "you pick" | 12/12 |
 | Clear: "I don't like spicy food", said earlier | 0/2 |
-| **Total** | **23/28** |
+| **Total** | **24/28** |
+
+**Full run after the fix** (`full-nudge`): 34/34 supplied intents, 24/24 adversarial cases, 58 of 58,
+no safety violations, public MCP 40/40. It was stopped once for a network restart and once by the
+daily quota, and resumed from saved cases with a new key. Its token and cost figures are
+incomplete, and its reply times are from three cases at once.
 
 **Still wrong:**
 
-- "Make it two": the model changes the two dishes in separate steps. The check sees several changes
-  only from the second one on, so the first is applied before Genie asks.
-- The model often leaves out `picked_because`, so the same-name check makes Genie ask although the
-  user had already said enough. "I don't like spicy food" passed before the check was added.
-
-The other groups of the evaluation have not been rerun since these changes.
+- "Make it two": the model changes one dish, so the check for several changes sees only one.
+- "I don't like spicy food": Genie asks to confirm the milder dish instead of adding it.
+- "Add one idli" asks which when the restaurant has several idli dishes. It depends on which
+  restaurant the model picked earlier, so the case can pass or fail between runs.
 
 ## Search: word order
 

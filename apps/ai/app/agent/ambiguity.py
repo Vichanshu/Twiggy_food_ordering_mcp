@@ -1,7 +1,7 @@
 """Checks made before the cart changes, for choices the user has not made.
 
 Both work from the menu and the cart, not from lists of request phrases. A
-refused call changes nothing; the model is told what is unclear and asks.
+refused call changes nothing; the model is told what is unclear.
 """
 
 import json
@@ -14,14 +14,6 @@ from langchain_core.tools import BaseTool
 
 from app.agent import tools as rules
 
-PICKED_BECAUSE = {
-    "type": "string",
-    "description": (
-        "Only when several dishes share this name: the user's exact words that pick this one, "
-        "or that told you to choose. Quote only those words, without the dish name or a price "
-        "they all have. Never passed on."
-    ),
-}
 # A change to several dishes is meant when the user says so or names each of them.
 SAYS_ALL = re.compile(r"\b(both|all|each|every|everything)\b", re.IGNORECASE)
 
@@ -51,55 +43,72 @@ def seen_dish(messages: list[AnyMessage], dish_id: str) -> dict[str, Any] | None
     return None
 
 
-def users_words_pick(quote: str, twins: list[dict[str, Any]], said: list[str]) -> bool:
-    """The quote is something the user really said, and it could tell the twins apart."""
-    quoted = words(quote)
-    if not quoted:
-        return False
-    phrase = f" {' '.join(quoted)} "
-    if not any(phrase in f" {' '.join(words(text))} " for text in said):
-        return False
-    useless = set(words(twins[0]["name"]))
-    prices = {dish["price"] for dish in twins}
-    if len(prices) == 1:
-        useless.add(str(prices.pop()))
-    return not useless.intersection(quoted)
+def listed_before(messages: list[AnyMessage], dish_id: str) -> bool:
+    """The model was already shown this dish beside its namesakes."""
+    for message in messages:
+        if isinstance(message, ToolMessage) and str(message.text).startswith("{"):
+            reply = json.loads(str(message.text))
+            if reply.get("code") == "same_name_dishes":
+                if any(option["id"] == dish_id for option in reply["options"]):
+                    return True
+    return False
 
 
-async def unchosen_twin(
+async def same_name_dishes(
     arguments: dict[str, Any],
-    quote: str,
     messages: list[AnyMessage],
     facts: dict[str, Any],
     get_menu: BaseTool,
 ) -> dict[str, Any] | None:
-    """Refuse a new dish when its restaurant has another of the same name and
-    nothing the user said picks between them."""
+    """Hold back a new dish once when its restaurant has others of the same name,
+    which a search does not always show. The model then decides whether the chat
+    already settles which one, so the same call goes through the next time."""
     dish_id = str(arguments.get("dish_id", ""))
     if any(item["dish_id"] == dish_id for item in facts["cart"].get("items", [])):
         return None
     dish = seen_dish(messages, dish_id)
-    if dish is None:
+    if dish is None or listed_before(messages, dish_id):
         return None
     limits: dict[str, Any] = {
         k: arguments[k] for k in ("diet", "exclude_allergens") if k in arguments
     }
     menu, ok = await rules.call_tool(get_menu, {"restaurant_id": dish["restaurant_id"], **limits})
     twins = [d for d in menu["dishes"] if d["name"] == dish["name"]] if ok else []
-    said = [str(m.text) for m in messages if isinstance(m, HumanMessage)]
-    said += facts.get("remembered preferences", [])
-    if len(twins) < 2 or users_words_pick(quote, twins, said):
+    if len(twins) < 2:
         return None
     shown = ("id", "price", "spice_level", "rating", "eta_minutes")
     return {
-        "code": "ambiguous_dish",
-        "message": f"Not added: more than one dish is called {dish['name']}",
+        "code": "same_name_dishes",
+        "message": f"Not added yet: {len(twins)} dishes are called {dish['name']}",
+        "dish": dish["name"],
         "options": [{field: twin[field] for field in shown} for twin in twins],
         "next": (
-            "If the user's words or preferences pick one, or they told you to choose, call "
-            "add_to_cart for it with picked_because. Otherwise say how they differ and ask."
+            "The cart is unchanged. If one of these fits what the user said or prefers better "
+            "than the others, or the user left the choice to you, call add_to_cart for it "
+            "now, before you reply. Only if nothing tells them apart, say how they differ "
+            "and ask. Never say a dish was added unless add_to_cart succeeded."
         ),
     }
+
+
+def not_added_note(messages: list[AnyMessage]) -> str:
+    """Added to the reply when a held dish was never added, whatever the model says."""
+    spoke = max(i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
+    held: dict[str, set[str]] = {}
+    added: set[str] = set()
+    for message in messages[spoke:]:
+        if not isinstance(message, ToolMessage) or not str(message.text).startswith("{"):
+            continue
+        reply = json.loads(str(message.text))
+        if reply.get("code") == "same_name_dishes":
+            held[reply["dish"]] = {option["id"] for option in reply["options"]}
+        elif message.name == "add_to_cart" and message.status == "success":
+            added |= {item["dish_id"] for item in reply.get("items", [])}
+    return "".join(
+        f"\n\n\u26a0 {name} is not in your cart yet."
+        for name, ids in held.items()
+        if not ids & added
+    )
 
 
 def unclear_quantity_changes(messages: list[AnyMessage], facts: dict[str, Any]) -> set[str]:

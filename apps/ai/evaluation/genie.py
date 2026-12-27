@@ -13,7 +13,9 @@ import psycopg
 
 from app import db
 from app.agent.tools import call_tool
-from evaluation.cases import APPROVE, REJECT, Case, open_dishes
+from app.config import get_settings
+from app.main import gemini
+from evaluation.cases import APPROVE, REJECT, Case, needs_judging, open_dishes
 from evaluation.mcp_checks import connect, new_token, safe
 
 # Genie says these when the model did not answer. Such a run says nothing about
@@ -24,6 +26,22 @@ MAX_APPROVALS = 3
 
 class ModelUnavailable(Exception):
     pass
+
+
+JUDGE = """Below is a food ordering assistant's reply to a user. Is the assistant
+waiting for the user to choose something or give more detail before it acts? The
+request may be worded as a question or not. Answer only yes or no.
+
+Reply:
+"""
+
+
+def asks_the_user(reply: str) -> bool:
+    try:
+        answer = gemini(get_settings()).invoke(JUDGE + reply)
+    except Exception as error:
+        raise ModelUnavailable("the judge did not answer") from error
+    return str(answer.text).strip().lower().startswith("yes")
 
 
 def new_account(database_url: str, profile: dict[str, Any]) -> str:
@@ -176,6 +194,10 @@ def run_case(base_url: str, database_url: str, case: Case) -> dict[str, Any]:
             if question is None or orders_of(web):
                 break
             turn(APPROVE)
+
+        for index, result in enumerate(turns):
+            if needs_judging(case, index):
+                result["asks"] = asks_the_user(result["reply"])
 
         asked = [q for t in turns for q in t["questions"]]
         reached = {}

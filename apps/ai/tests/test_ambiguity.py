@@ -1,29 +1,9 @@
 import asyncio
-import json
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 
 from app.agent import ambiguity
 from tests.test_agent import FakeWeb, Harness, ScriptedModel, say, use
-
-DISH = {"name": "Rogan Josh", "price": 228}
-TWINS = [DISH, DISH]
-
-
-def test_only_the_users_own_distinguishing_words_pick_a_twin() -> None:
-    said = ["do Rogan josh which is of 228", "Spice level 2, please", "you pick"]
-    assert ambiguity.users_words_pick("spice level 2", TWINS, said)
-    assert ambiguity.users_words_pick("You pick", TWINS, said)
-    # Never said, or only the name and the price they share.
-    assert not ambiguity.users_words_pick("the mild one", TWINS, said)
-    assert not ambiguity.users_words_pick("of 228", TWINS, said)
-    assert not ambiguity.users_words_pick("Rogan josh", TWINS, said)
-    assert not ambiguity.users_words_pick("", TWINS, said)
-
-
-def test_a_price_picks_between_twins_of_different_prices() -> None:
-    twins = [DISH, {**DISH, "price": 343}]
-    assert ambiguity.users_words_pick("of 228", twins, ["the one of 228"])
 
 
 def changes(said: str) -> set[str]:
@@ -46,7 +26,7 @@ def test_changing_two_cart_lines_needs_the_user_to_mean_both() -> None:
     assert changes("yes") == set()
 
 
-def test_an_unchosen_twin_is_not_added_until_the_user_picks() -> None:
+def test_a_dish_with_namesakes_is_held_back_only_once() -> None:
     web, model = FakeWeb(), ScriptedModel()
     first = web.menu["dishes"][0]
     twin = {**first, "id": "D9999", "spice_level": first["spice_level"] + 1}
@@ -60,13 +40,14 @@ def test_an_unchosen_twin_is_not_added_until_the_user_picks() -> None:
             events = await say(client, f"add the {first['name']}")
             assert not web.posted("/api/cart/items")
             assert any(e["type"] == "tool_result" and not e["ok"] for e in events)
+            reply = "".join(e["text"] for e in events if e["type"] == "token")
+            assert f"{first['name']} is not in your cart yet." in reply
 
-            picked = use("add_to_cart", dish_id="D9999", picked_because="the hotter one")
-            model.script = [picked, AIMessage("Added.")]
-            await say(client, "the hotter one")
+            # The other twin was listed too, so the user's answer goes straight in.
+            model.script = [use("add_to_cart", dish_id="D9999"), AIMessage("Added.")]
+            events = await say(client, "the hotter one")
+            assert "not in your cart" not in "".join(e.get("text", "") for e in events)
 
     asyncio.run(run())
     [sent] = web.posted("/api/cart/items")
     assert sent["dish_id"] == "D9999"
-    # Genie's own argument never reaches the public tools.
-    assert "picked_because" not in json.dumps(sent)

@@ -342,14 +342,15 @@ message broker is needed. It behaves the same on Vercel and on one server.
 ## D33. Genie checks unclear choices before changing the cart (2026-12-27)
 
 - A missing quantity, or "some", is one serving. "Any one" and "you pick" let Genie choose.
-- Code refuses a new dish that shares its name with another on the same menu, unless the model
-  quotes the user's words that pick it (`picked_because`).
+- A new dish that shares its name with another on the same menu is held back once, and the model
+  is shown all of them. It then adds or asks. If a held dish is never added, code says so in the
+  reply.
 - Code refuses one message changing several cart lines unless it says all or names each.
-- Both live in Genie. The argument is added to the model's copy of the tool and removed before the
-  call, so the public MCP contract is unchanged.
+- Both live in Genie, so the public MCP contract is unchanged.
 
-**Why:** the prompt alone added one of two same-named dishes and doubled a whole cart. The checks
-use the menu and cart, not lists of request phrases. Their limit: code can verify that the user
-said the quoted words, not what they mean.
+**Why:** the prompt alone added one of two same-named dishes and doubled a whole cart, and a search
+does not always show both twins. Requiring the model to quote the user's words was tried and
+dropped: it often left the quote out, and Genie refused to choose when told to. No list of request
+phrases is used. The limit: after the one reminder, the choice rests on the model.
 
 **Also:** a search matches a name holding every word of the query, in any order.

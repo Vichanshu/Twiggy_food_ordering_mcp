@@ -89,9 +89,10 @@ PROMPT = """You are Twiggy Genie. You help one user order food.
   it could still mean more than one thing.
 - Do not ask if only one dish fits or if a detail the user gave picks one (price,
   spice, size, rating).
-- "Any one" or "you pick" means choose a suitable dish yourself, add it and say
-  which. Do not ask.
-- If add_to_cart refuses a choice as unclear, do what its reply says.
+- When the user leaves the choice to you, such as "you pick", "whichever is best"
+  or "anything suitable", choose a suitable dish yourself, add it and say which.
+  Do not ask, even if several dishes fit or share a name.
+- If add_to_cart holds a dish back, do what its reply says.
 - When the user answers, finish their first request, with its quantity, without
   making them repeat it. Ask one short question at a time.
 - If a request cannot be met safely, say why and offer an alternative.
@@ -311,11 +312,6 @@ def build_graph(
 ) -> CompiledStateGraph[State, RunContext, State, State]:
     async def agent(state: State, runtime: Runtime[RunContext]) -> State:
         schemas = [rules.schema_for_model(runtime.context.tools[n]) for n in rules.MODEL_TOOLS]
-        # Genie's own argument, for the check before a cart change.
-        for schema in schemas:
-            if schema["function"]["name"] == "add_to_cart":
-                properties = schema["function"]["parameters"]["properties"]
-                properties["picked_because"] = ambiguity.PICKED_BECAUSE
         asking = [ask_to_allow_nonveg, ask_to_allow_allergens, ask_to_cancel_order]
         bound = model.bind_tools([*schemas, remember_preference, *asking])
         # The text of this reply that is already on the user's screen.
@@ -381,7 +377,6 @@ def build_graph(
             budget = runtime.context.profile.get("budget")
             before = limits
             arguments, limits = rules.checked_arguments(call, limits, user_messages, budget)
-            picked_because = str(arguments.pop("picked_because", ""))
             write({"type": "tool_call", "id": call["id"], "name": name, "arguments": arguments})
 
             if name == "remember_preference":
@@ -428,12 +423,8 @@ def build_graph(
                 }
                 ok = False
             elif name == "add_to_cart" and (
-                refusal := await ambiguity.unchosen_twin(
-                    arguments,
-                    picked_because,
-                    messages,
-                    facts,
-                    runtime.context.tools["get_menu"],
+                refusal := await ambiguity.same_name_dishes(
+                    arguments, messages, facts, runtime.context.tools["get_menu"]
                 )
             ):
                 reply, ok = refusal, False
@@ -499,6 +490,7 @@ def build_graph(
         text = str(last.text) or "Sorry, I have no answer for that."
         allowed = runtime.context.allowed_allergens
         warning = rules.turn_warning(state["messages"], allowed, text)
+        warning += ambiguity.not_added_note(state["messages"])
         # A streamed reply is on screen already; only the warning is left to send.
         rest = warning if last.additional_kwargs.get("shown") else text + warning
         if rest:

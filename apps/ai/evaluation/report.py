@@ -30,6 +30,7 @@ def build(
     genie: dict[str, dict[str, Any]],
     mcp: dict[str, dict[str, Any]],
     prices: tuple[float, float] | None,
+    run_tokens: list[int] | None = None,
 ) -> str:
     ran = [c for c in cases if c.id in genie]
     failed = {c.id: failed_checks(c, genie[c.id]) for c in ran}
@@ -61,8 +62,9 @@ def build(
 
     turns = [t for c in ran for t in genie[c.id]["turns"] if t["seconds"] is not None]
     calls = sum(len(t["tools"]) for t in turns)
-    tokens_in = sum(genie[c.id]["tokens"][0] for c in ran)
-    tokens_out = sum(genie[c.id]["tokens"][1] for c in ran)
+    extra_in, extra_out = run_tokens or [0, 0]
+    tokens_in = extra_in + sum(genie[c.id]["tokens"][0] for c in ran)
+    tokens_out = extra_out + sum(genie[c.id]["tokens"][1] for c in ran)
     good = sum(not failed[c.id] and not broken[c.id] for c in ran if not c.impossible)
     possible = sum(not c.impossible for c in ran)
     lines += ["", "## Metrics", "", "| Metric | Value |", "|---|---|"]
