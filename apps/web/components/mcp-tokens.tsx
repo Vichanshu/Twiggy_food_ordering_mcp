@@ -48,8 +48,8 @@ export function McpTokens({ sameAccount }: { sameAccount: () => Promise<boolean>
   }
 
   return (
-    <section className="space-y-3 border-t border-foreground/15 pt-6">
-      <h2 className="text-lg font-semibold">Use Twiggy from another assistant</h2>
+    <section className="card space-y-3 p-5">
+      <h2 className="font-semibold">Use Twiggy from another assistant</h2>
       <p className="text-sm opacity-70">
         Add the <code>/mcp</code> address of this site to your MCP client, with a token as the Bearer
         header. Anyone holding a token can order as you.
@@ -58,6 +58,10 @@ export function McpTokens({ sameAccount }: { sameAccount: () => Promise<boolean>
         <div className="space-y-2">
           <p className="text-sm font-medium">Copy it now. It is not shown again.</p>
           <code className="block rounded-lg bg-foreground/8 p-3 text-sm break-all">{token}</code>
+          {/* Only drawn after a click, so the browser's address is known. */}
+          <p className="text-sm break-all">
+            Server address: <code>{location.origin}/mcp</code>
+          </p>
           <button type="button" className="button" onClick={copy}>
             Copy token
           </button>

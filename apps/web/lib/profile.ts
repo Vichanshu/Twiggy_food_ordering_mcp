@@ -86,6 +86,15 @@ export async function updateProfile(userId: string, patch: z.output<typeof profi
       },
     });
 
+    // The cart's restaurant is in the old city. What the order excludes stays.
+    if (moved) {
+      await tx.cartItem.deleteMany({ where: { cart: { user_id: userId } } });
+      await tx.cart.updateMany({
+        where: { user_id: userId, restaurant_id: { not: null } },
+        data: { restaurant_id: null, version: { increment: 1 } },
+      });
+    }
+
     await voidApprovals(tx, userId);
     return profile;
   });
