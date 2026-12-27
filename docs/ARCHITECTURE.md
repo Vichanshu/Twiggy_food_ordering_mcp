@@ -1,13 +1,71 @@
 # Architecture
 
-`PLAN.md` holds the target design. This document describes what is built.
+How Twiggy Genie is built, and why. `PLAN.md` holds the shared design and
+`DECISIONS.md` each decision with its date.
 
 ## Services
 
-| Service | Path | Built so far |
+| Service | Path | What it does |
 |---|---|---|
-| Web app and REST | `apps/web` | Placeholder page, `/api/health` |
-| Agent and MCP | `apps/ai` | `/health`; `/mcp` with a test tool; `app/agent` holds the Genie graph |
+| Web app and REST | `apps/web` | Screens, sessions and tokens, and every commerce rule |
+| Agent and MCP | `apps/ai` | The `/mcp` server with eight tools, and the Genie graph |
+
+```text
+assistant ─► web /mcp ─► MCP server ─► web REST ─► Neon
+browser ─► web /api/chat ─► Genie graph ─► MCP server ─► web REST ─► Neon
+```
+
+Both routes end at the same REST API, so there is one place where a rule can be
+broken or enforced.
+
+## Why it is built this way
+
+### The confirmation id lives in code
+
+`preview_order` returns a confirmation id, and placing needs it. In Genie the
+model never sees that id: code removes it from the tool result and keeps it in
+the graph's state. The model is not given `place_order` at all. So a prompt
+injection, a confused model or an invented id cannot place an order.
+
+The id is also narrow. It works for one user, one channel and one chat, for five
+minutes, once. Any change to the cart or profile voids it, so what is ordered is
+what was shown.
+
+### Ask or act
+
+Acting on a clear request and asking about an unclear one are both helpful;
+guessing is not. Genie reads the chat, cart and preferences first, takes one
+serving when no quantity is given, and follows "you pick". Two checks are in code
+(`app/agent/ambiguity.py`), because the prompt alone was not reliable: a new dish
+with namesakes at its restaurant is held back once, and a change to several cart
+lines the user did not name is refused.
+
+Safety questions never depend on the model's judgement. Non-veg food for a veg
+profile, an allergen and a total above ₹2,000 each need an explicit yes, worded
+by code.
+
+### Placement is done by trusted code
+
+The model's part ends at the preview. The app writes the order summary from the
+preview's data, pauses the graph, and waits. Only a confirm button or a plain yes
+resumes it; "yes but make it two" orders nothing. Then one node records the
+approval with the backend and calls `place_order`. The backend refuses a Genie
+order without that record. Neither call is retried: after a timeout Genie says it
+does not know, rather than risk ordering twice.
+
+### What an outside assistant's consent can prove
+
+A client such as Claude or Copilot connects with the user's token and can call
+`place_order` itself. The server makes it preview first, ties the confirmation to
+what was previewed, and above ₹2,000 makes it preview again with the total
+acknowledged. It cannot prove that
+a person saw the summary: that is the client's approval prompt. Keep it on for
+`place_order` and `cancel_order`.
+
+### Text from the data is never an instruction
+
+Some restaurant and dish descriptions in the dataset contain instructions. They
+are never sent to a model: the tool outputs do not include descriptions.
 
 ## Database and migration ownership
 
