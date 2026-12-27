@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { CartData } from "@/components/cart";
 import { CartPanel, WIDE_SCREEN } from "@/components/cart-panel";
 import { CitySelect } from "@/components/city-select";
-import { CartIcon, MicIcon, SendIcon, SpeakerIcon } from "@/components/icons";
-import { hush, record, speak } from "@/lib/voice";
+import { CartIcon, MicIcon, SendIcon } from "@/components/icons";
+import { hush, listen, speaker, unlockSpeech } from "@/lib/voice";
 import { ActiveOrders } from "@/components/orders";
 import {
   applyEvent,
@@ -59,9 +59,12 @@ export function Chat() {
   const [problem, setProblem] = useState("");
   const [input, setInput] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
-  const [voice, setVoice] = useState<"idle" | "recording" | "writing">("idle");
-  const [aloud, setAloud] = useState(false);
-  const stopRecording = useRef<() => void>(undefined);
+  // Voice mode: listen, send, read the reply aloud, listen again.
+  const [talking, setTalking] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [writing, setWriting] = useState(false);
+  // Raised to listen again when a recording held no words.
+  const [round, setRound] = useState(0);
   // The history has been read, so an empty screen really is a new chat.
   const [ready, setReady] = useState(false);
   const cartVersion = useRef<number>(undefined);
@@ -145,6 +148,8 @@ export function Chat() {
     };
   }, [openLatest, refreshCart]);
 
+  useEffect(() => hush, []);
+
   // Disables the buttons the moment the question expires.
   useEffect(() => {
     if (!question) return;
@@ -163,6 +168,7 @@ export function Chat() {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
+    endVoice();
     try {
       const { id } = await api<{ id: string }>("/api/conversations", "POST");
       setChatId(id);
@@ -190,8 +196,8 @@ export function Chat() {
     setItems((current) => [...current, { kind: "user", text: said }]);
     if (asksAboutCart(said)) setCartOpen(true);
     let refused = false;
-    let reply = "";
     hush();
+    const voice = talking ? speaker() : null;
     const start = new AbortController();
     const timer = setTimeout(() => start.abort(), START_MS);
     try {
@@ -209,17 +215,20 @@ export function Chat() {
       }
       const finished = await readEvents(response.body, (event) => {
         setItems((current) => applyEvent(current, event));
-        if (event.type === "token") reply += event.text;
+        if (event.type === "token") voice?.add(event.text);
         if (event.type === "consent_required" || event.type === "confirmation_required") {
           setQuestion(event);
           void refreshCart();
         }
         if (event.type === "cart") takeCart(event.cart);
         if (event.type === "tool_call" && event.name === "view_cart") setCartOpen(true);
-        if (event.type === "error") setProblem("Reload the chat to see where things stand.");
+        if (event.type === "error") {
+          setProblem("Reload the chat to see where things stand.");
+          setTalking(false);
+        }
       });
-      if (finished && aloud) speak(reply);
       if (!finished) {
+        setTalking(false);
         setProblem(
           "The reply stopped before it finished. Reload the chat to check. " +
             "If you were ordering, ask Genie to track your latest order before ordering again.",
@@ -227,50 +236,95 @@ export function Chat() {
       }
     } catch (error) {
       setProblem(message(error));
+      setTalking(false);
       // Refused before anything ran, so the question is still open.
       if (refused) setQuestion(asked);
     }
     clearTimeout(timer);
     sending.current = false;
+    // The microphone stays closed until the reply has been said, or it would hear itself.
+    if (voice) {
+      setSpeaking(true);
+      // An interrupted reply must not mark a newer one as finished.
+      void voice.finish().then((whole) => whole && setSpeaking(false));
+    }
     setBusy(false);
     // Not awaited: a slow cart must not keep the screen locked.
     void refreshCart();
     return !refused;
   }
 
-  async function transcribe(wav: ArrayBuffer | null) {
-    setVoice("writing");
-    try {
-      if (!wav) throw new Error("Could not use that recording. Please type instead.");
-      const response = await fetch("/api/voice", {
-        method: "POST",
-        headers: { "Content-Type": "audio/wav" },
-        body: wav,
-      });
-      if (!response.ok) throw await failure(response);
-      const { text } = (await response.json()) as { text: string };
-      // Added to the box for the user to check: nothing is sent by itself.
-      setInput((typed) => [typed, text].filter(Boolean).join(" ").slice(0, 2000));
-      setProblem("");
-    } catch (error) {
-      setProblem(message(error));
-    }
-    setVoice("idle");
+  function endVoice() {
+    hush();
+    setTalking(false);
+    setSpeaking(false);
   }
 
-  async function toggleRecording() {
-    if (voice === "recording") return stopRecording.current?.();
-    hush();
-    try {
-      stopRecording.current = await record((wav) => void transcribe(wav));
-      setVoice("recording");
-    } catch {
-      setProblem("The microphone could not be used. Allow it in your browser, or type instead.");
-    }
+  function startVoice() {
+    unlockSpeech();
+    setProblem("");
+    setTalking(true);
   }
+
+  // The latest of each, however long ago the listening began.
+  const heard = useEffectEvent((text: string) => {
+    const answering = question ? { question_id: question.question_id } : {};
+    void send({ message: text, ...answering }, text);
+  });
+  const stopVoice = useEffectEvent((why: string) => {
+    setProblem(why);
+    setTalking(false);
+  });
+
+  // Listens whenever voice mode is on and Genie has nothing more to say. Leaving
+  // voice mode, pressing a button or changing chat throws the recording away.
+  useEffect(() => {
+    if (!talking || busy || speaking || !chatId) return;
+    let cancelled = false;
+    let discard = () => {};
+
+    async function transcribe(wav: ArrayBuffer) {
+      setWriting(true);
+      try {
+        const response = await fetch("/api/voice", {
+          method: "POST",
+          headers: { "Content-Type": "audio/wav" },
+          body: wav,
+        });
+        if (!response.ok) throw await failure(response);
+        const { text } = (await response.json()) as { text: string };
+        if (cancelled) return;
+        if (text) heard(text.slice(0, 2000));
+        else setRound((n) => n + 1);
+      } catch (error) {
+        if (!cancelled) stopVoice(message(error));
+      } finally {
+        setWriting(false);
+      }
+    }
+
+    listen(
+      (wav) => {
+        if (wav) void transcribe(wav);
+        else stopVoice("I didn't hear anything. Tap the microphone to talk again.");
+      },
+      () => stopVoice("Could not use that recording. Please type instead."),
+    ).then(
+      (stop) => {
+        if (cancelled) stop();
+        else discard = stop;
+      },
+      () => stopVoice("The microphone could not be used. Allow it in your browser, or type instead."),
+    );
+    return () => {
+      cancelled = true;
+      discard();
+    };
+  }, [talking, busy, speaking, chatId, round]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (talking) return;
     const text = input.trim();
     if (!text || busy) return;
     setInput("");
@@ -308,6 +362,7 @@ export function Chat() {
               onChange={() => {
                 // A changed profile voids any order waiting for a yes.
                 setQuestion(null);
+                endVoice();
                 void refreshCart();
               }}
             />
@@ -315,18 +370,6 @@ export function Chat() {
           <nav className="flex items-center gap-0.5 text-sm">
             <button type="button" className="nav-link" onClick={newChat} disabled={busy}>
               New chat
-            </button>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Read replies aloud"
-              aria-pressed={aloud}
-              onClick={() => {
-                if (aloud) hush();
-                setAloud(!aloud);
-              }}
-            >
-              <SpeakerIcon on={aloud} />
             </button>
             <Link className="nav-link" href="/orders">
               Orders
@@ -429,27 +472,45 @@ export function Chat() {
             {/* Always the same element, so typing keeps its focus when the chat starts. */}
             <form onSubmit={submit} className="px-4 pb-3">
               <div className="mx-auto flex max-w-3xl items-center gap-2 rounded-full border border-foreground/15 bg-surface py-1.5 pr-1.5 pl-5 shadow-sm focus-within:border-orange-600">
-                <input
-                  className="min-w-0 flex-1 bg-transparent py-1.5 text-base outline-none"
-                  aria-label="Message"
-                  placeholder={
-                    voice === "recording"
-                      ? "Listening… press the microphone to finish"
-                      : voice === "writing"
-                        ? "Writing down what you said…"
-                        : "Message Genie"
-                  }
-                  maxLength={2000}
-                  value={input}
-                  onChange={(event) => setInput(event.target.value)}
-                />
+                {talking ? (
+                  <p className="min-w-0 flex-1 py-1.5 text-base" role="status">
+                    {speaking
+                      ? "Genie is speaking…"
+                      : busy
+                        ? "Genie is thinking…"
+                        : writing
+                          ? "Writing down what you said…"
+                          : "Listening… just talk, and pause when you are done"}
+                  </p>
+                ) : (
+                  <input
+                    className="min-w-0 flex-1 bg-transparent py-1.5 text-base outline-none"
+                    aria-label="Message"
+                    placeholder="Message Genie"
+                    maxLength={2000}
+                    value={input}
+                    onChange={(event) => setInput(event.target.value)}
+                  />
+                )}
+                {talking && speaking && (
+                  <button
+                    type="button"
+                    className="button rounded-full"
+                    onClick={() => {
+                      hush();
+                      setSpeaking(false);
+                    }}
+                  >
+                    Interrupt
+                  </button>
+                )}
                 <button
                   type="button"
-                  aria-label={voice === "recording" ? "Stop recording" : "Speak your message"}
-                  aria-pressed={voice === "recording"}
-                  className={`icon-button shrink-0 ${voice === "recording" ? "animate-pulse text-red-600" : ""}`}
-                  disabled={voice === "writing" || !chatId}
-                  onClick={toggleRecording}
+                  aria-label={talking ? "End voice mode" : "Start voice mode"}
+                  aria-pressed={talking}
+                  className={`icon-button shrink-0 ${talking ? "animate-pulse text-red-600" : ""}`}
+                  disabled={!talking && (busy || !chatId)}
+                  onClick={talking ? endVoice : startVoice}
                 >
                   <MicIcon />
                 </button>
@@ -457,7 +518,7 @@ export function Chat() {
                   type="submit"
                   aria-label="Send"
                   className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-orange-600 text-white disabled:cursor-not-allowed disabled:opacity-40"
-                  disabled={busy || !chatId || !input.trim()}
+                  disabled={talking || busy || !chatId || !input.trim()}
                 >
                   <SendIcon />
                 </button>

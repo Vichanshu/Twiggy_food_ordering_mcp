@@ -34,7 +34,8 @@ Or sign up on the web app and chat with Genie.
 - Genie asks when a request is unclear, remembers lasting tastes, and can order
   your usual.
 - Order status updates live on the web app.
-- Genie understands Hinglish. You can speak a message and have replies read aloud.
+- Genie understands Hinglish. In voice mode you talk and it answers aloud, up to
+  placing the order with a spoken yes.
 
 How it works, and why, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A
 walkthrough to show it is in [docs/DEMO.md](docs/DEMO.md).
@@ -79,7 +80,7 @@ uvicorn app.main:app --reload --port 8000
 
 `GOOGLE_API_KEY` comes from Google AI Studio and is only needed to chat with
 Genie; the MCP server works without it. `SARVAM_API_KEY`, from the Sarvam
-dashboard, turns on the microphone button. `http://localhost:8000/health` should
+dashboard, turns on voice mode. `http://localhost:8000/health` should
 report `"database": "ok"`. Then open `http://localhost:3000/signup`.
 
 Only ever put **development** database strings in a local `.env`.
@@ -208,8 +209,9 @@ same cases then ordered Gulab Jamun, or said there is none and added nothing.
 - On the deployed site some MCP requests are still slow or time out. A probe of
   1,000 connection notices found no stall, but the longer runs did, and the
   cause is not known.
-- Voice: the recording (at most 30 seconds) is sent to Sarvam and not stored by
-  Twiggy. Order summaries and fixed messages stay in English.
+- Voice: each recording (at most 30 seconds) is sent to Sarvam and not stored by
+  Twiggy. Genie's reply takes some seconds, it cannot be interrupted by talking
+  over it, and a noisy room can stop it from noticing a pause. Order summaries and fixed messages stay in English.
 
 ## Changing Python dependencies
 

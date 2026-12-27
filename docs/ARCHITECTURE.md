@@ -227,11 +227,13 @@ allergens allowed is not streamed, so no dish appears before its label.
   chat". Nothing is ever sent again by the screen itself.
 - The session is an HttpOnly cookie, and a new MCP token is held only on screen.
 
-**Voice (D37).** The browser records at most 30 seconds and converts it to a
-16 kHz WAV (`lib/voice.ts`). `POST /api/voice` checks the session and the rate
-limit and passes it to the Python service's `/agent/transcribe`, which holds the
-Sarvam key. The text goes into the message box and is sent only when the user
-presses send. Replies are read aloud by the browser's own voice, if turned on.
+**Voice mode (D37, D38).** One tap starts a loop in the browser: record until the
+user pauses (`lib/voice.ts` watches the loudness), turn it into a 16 kHz WAV,
+`POST /api/voice`, send the text as a chat message, read the reply aloud sentence
+by sentence, and record again. The microphone is closed while Genie thinks or
+speaks. `/api/voice` checks the session and the rate limit and passes the audio to
+the Python service's `/agent/transcribe`, which holds the Sarvam key. Silence
+for 8 seconds, any error, a new chat or a city change ends voice mode.
 
 LangGraph's tables live in the `langgraph` schema. Create them once per database,
 from `apps/ai`:
