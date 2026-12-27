@@ -4,6 +4,7 @@ import * as catalog from "./catalog";
 import * as chat from "./chat";
 import * as group from "./group";
 import * as voice from "./voice";
+import * as suggestions from "./suggestions";
 import type { ErrorCode } from "./common";
 import * as orders from "./orders";
 
@@ -498,6 +499,16 @@ export const endpoints: Endpoint[] = [
     response: orders.orderResponse,
     mock: "order",
     errors: ["unauthorized", "validation_error", "forbidden", "not_found", "confirmation_invalid", "confirmation_expired", "confirmation_used", "cart_changed", "cart_empty", "diet_conflict", "allergen_conflict", "restaurant_closed", "different_city", "budget_exceeded"],
+  },
+  {
+    method: "get",
+    path: "/api/suggestions",
+    summary: "Dishes that suit the time of day and the weather",
+    auth: "session",
+    status: 200,
+    response: suggestions.suggestionsResponse,
+    mock: "suggestions",
+    errors: ["unauthorized", "rate_limited"],
   },
   {
     method: "post",

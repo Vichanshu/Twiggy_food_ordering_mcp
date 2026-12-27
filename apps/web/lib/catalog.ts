@@ -43,7 +43,7 @@ const RESTAURANT_FIELDS = {
 const DISHES_PER_RESULT = 5;
 
 /** The restaurants of the user's city, each dish with its delivery time to them. */
-async function loadCity(profile: Profile) {
+export async function loadCity(profile: Profile) {
   const restaurants = await getDb().restaurant.findMany({
     where: { city: profile.city },
     select: RESTAURANT_FIELDS,

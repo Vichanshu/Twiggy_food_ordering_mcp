@@ -1562,6 +1562,30 @@ Place the previewed group order. Owner only. Any change to the dishes or to a me
 
 **Auth:** session. **Success:** 201. **Errors:** `unauthorized`, `validation_error`, `forbidden`, `not_found`, `confirmation_invalid`, `confirmation_expired`, `confirmation_used`, `cart_changed`, `cart_empty`, `diet_conflict`, `allergen_conflict`, `restaurant_closed`, `different_city`, `budget_exceeded`.
 
+### `GET /api/suggestions`
+
+Up to four dishes that suit the time of day (India time) and the weather in the profile city. Each is at an open restaurant, within the profile budget and passes the diet, the allergies and any restriction on the cart. `weather` is null when it cannot be had. Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
+
+**Auth:** session. **Success:** 200. **Errors:** `unauthorized`, `rate_limited`.
+
+```json
+{
+  "city": "Pune",
+  "meal": "evening",
+  "weather": "rainy",
+  "dishes": [
+    {
+      "dish_id": "D0001",
+      "name": "Vada Pav",
+      "restaurant_id": "R001",
+      "restaurant_name": "Spice Garden",
+      "price": 60,
+      "eta_minutes": 25
+    }
+  ]
+}
+```
+
 ### `POST /api/voice`
 
 Turn speech into text. The body is the recording, as `Content-Type: audio/wav`, at most 30 seconds (1,000,000 bytes). Hindi is written in English letters. The text is only returned: nothing is sent to Genie. Limits: 10 a minute and 100 a day per user.
