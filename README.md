@@ -6,9 +6,9 @@ enforced by the API, so neither a model nor a client can skip them.
 
 | | |
 |---|---|
-| Web app | https://twiggy-web-two.vercel.app |
-| MCP endpoint | `https://twiggy-web-two.vercel.app/mcp` |
-| Test tokens | `POST https://twiggy-web-two.vercel.app/api/eval/token` |
+| Web app | https://twiggy-food-ordering-mcp.vercel.app |
+| MCP endpoint | `https://twiggy-food-ordering-mcp.vercel.app/mcp` |
+| Test tokens | `POST https://twiggy-food-ordering-mcp.vercel.app/api/eval/token` |
 
 The food, restaurants, orders and delivery are simulated from the supplied
 dataset. Nothing is charged or delivered.
@@ -18,7 +18,7 @@ dataset. Nothing is charged or delivered.
 Get a token for a new test user:
 
 ```bash
-curl -s -X POST https://twiggy-web-two.vercel.app/api/eval/token -H "Content-Type: application/json" -d '{"diet":"veg","allergens":["peanut"],"city":"Pune","budget":500}'
+curl -s -X POST https://twiggy-food-ordering-mcp.vercel.app/api/eval/token -H "Content-Type: application/json" -d '{"diet":"veg","allergens":["peanut"],"city":"Pune","budget":500}'
 ```
 
 Connect any MCP client to the endpoint above with the header
@@ -127,7 +127,7 @@ Put this in `.vscode/mcp.json` in the folder you have open:
   "servers": {
     "twiggy": {
       "type": "http",
-      "url": "https://twiggy-web-two.vercel.app/mcp",
+      "url": "https://twiggy-food-ordering-mcp.vercel.app/mcp",
       "headers": { "Authorization": "Bearer ${input:token}" }
     }
   }

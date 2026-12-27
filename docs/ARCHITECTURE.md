@@ -95,8 +95,8 @@ echoes and passes back on its own calls, so one id follows a request through bot
 Two Vercel projects from this repository, both in Singapore (`sin1`, next to the
 database). Merging to `main` deploys both. Migrations are run by hand.
 
-The web app is `https://twiggy-web-two.vercel.app` (MCP clients use its `/mcp`)
-and the Python service is `https://twiggy-ai-sooty.vercel.app`.
+The web app is `https://twiggy-food-ordering-mcp.vercel.app` (MCP clients use its `/mcp`)
+and the Python service is `https://twiggy-smoky.vercel.app`.
 
 | Project root | Environment variables |
 |---|---|

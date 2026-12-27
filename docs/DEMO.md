@@ -5,7 +5,7 @@ every time, and the free tier allows 500 requests a day.
 
 ## Before you start
 
-- Open https://twiggy-web-two.vercel.app and sign up: city **Pune**, diet **veg**.
+- Open https://twiggy-food-ordering-mcp.vercel.app and sign up: city **Pune**, diet **veg**.
   On the profile page add the allergy **peanut**.
 - Open a second tab on the same account for `/orders`.
 - Have an MCP client ready (MCP Inspector or VS Code, see the README), with a
