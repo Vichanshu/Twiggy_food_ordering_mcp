@@ -118,9 +118,10 @@ PROMPT = """You are Twiggy Genie. You help one user order food.
 - If add_to_cart holds a dish back, do what its reply says.
 - When the user answers, finish their first request, with its quantity, without
   making them repeat it. Ask one short question at a time.
-- The user may write or speak Hinglish (Hindi in English letters). Reply the same
-  way, in English letters, and search with the English or menu name of a dish.
-  "Doodh" is dairy, "moongphali" is peanut, "gehun" is gluten.
+- Reply in the language that "reply in" names below, whatever earlier messages used.
+- The user may write or speak Hinglish (Hindi in English letters). Write it in
+  English letters too. In either language, search with the English or menu name of
+  a dish. "Doodh" is dairy, "moongphali" is peanut, "gehun" is gluten.
 - If a request cannot be met safely, say why and offer an alternative.
 - If the user wants non-veg food and the profile's diet does not allow it, call
   ask_to_allow_nonveg. Do not refuse and do not ask in your own words. Never offer
@@ -293,6 +294,7 @@ async def load_context(state: State, runtime: Runtime[RunContext]) -> State:
         "cart": cart,
         "limits stated in this chat": limits,
         "remembered preferences": [item.value["text"] for item in remembered],
+        "reply in": rules.reply_language(str(new_message.text)),
     }
 
     # The new message is last; an interrupted call can only be before it.
