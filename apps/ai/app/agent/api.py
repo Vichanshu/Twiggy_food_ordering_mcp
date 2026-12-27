@@ -5,7 +5,7 @@ import json
 import logging
 import re
 import secrets
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, AsyncExitStack
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal
@@ -50,6 +50,9 @@ class Genie:
     mcp_client: Callable[..., httpx.AsyncClient] | None = None
     # Set only when LangSmith tracing is turned on.
     tracing: Client | None = None
+    # The same model with other keys, then the backup model with each key.
+    spare_keys: Sequence[BaseChatModel] = ()
+    backups: Sequence[BaseChatModel] = ()
 
 
 class ChatRequest(BaseModel):
@@ -193,9 +196,16 @@ async def chat(
     message = PASTED_TOKEN.sub("[token removed]", body.message or "")
     try:
         chat = await authorise(genie, authorization, x_service_key, body.conversation_id)
+        request_id.chat.set(body.conversation_id)
         context = await run_context(genie, authorization, x_service_key, chat)
         memory = await resources.enter_async_context(genie.open_memory(body.conversation_id))
-        graph = build_graph(genie.model, memory.checkpointer, memory.store)
+        graph = build_graph(
+            genie.model,
+            memory.checkpointer,
+            memory.store,
+            spare_keys=genie.spare_keys,
+            backups=genie.backups,
+        )
         state = await graph.aget_state(thread(body.conversation_id))
     except Refused as refused:
         return refused.response
@@ -266,7 +276,13 @@ async def history(
     except Refused as refused:
         return refused.response
     async with genie.open_memory(None) as memory:
-        graph = build_graph(genie.model, memory.checkpointer, memory.store)
+        graph = build_graph(
+            genie.model,
+            memory.checkpointer,
+            memory.store,
+            spare_keys=genie.spare_keys,
+            backups=genie.backups,
+        )
         state = await graph.aget_state(thread(conversation_id))
     roles = {"human": "user", "ai": "assistant"}
     return {

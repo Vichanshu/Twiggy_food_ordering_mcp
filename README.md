@@ -197,7 +197,8 @@ same cases then ordered Gulab Jamun, or said there is none and added nothing.
 - Remembered preferences cannot be viewed or deleted.
 - Rate limits are counted per server instance, so they are approximate.
 - The content security policy blocks framing, not scripts.
-- On the free model tier there are 500 requests a day.
+- On the free model tier there are 500 requests a day for each Google project.
+  Spare keys (`GOOGLE_API_KEY_2` to `_5`) and a backup model can be set.
 - Live checks are incomplete. On the deployed site some MCP connections stalled;
   a fix is deployed but has not been measured there yet.
 

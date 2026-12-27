@@ -6,6 +6,7 @@ Every ordering and safety rule is enforced by the REST API, not here.
 import json
 import logging
 import re
+import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -198,15 +199,24 @@ class TwiggyMCP(FastMCP):
         ]
 
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> CallToolResult:  # type: ignore[override]
+        started = time.monotonic()
+        outcome = "ok"
         try:
             return tool_result(await self.run_tool(name, arguments))
         except ApiError as error:
+            outcome = error.body["code"]
             return tool_result(error.body, is_error=True)
         except Exception as error:
             # Only the type: the text could quote arguments or responses.
             logger.error("%s failed (%s)", name, type(error).__name__)
-            body = {"code": "internal_error", "message": "Something went wrong"}
+            outcome = "internal_error"
+            body = {"code": outcome, "message": "Something went wrong"}
             return tool_result(body, is_error=True)
+        finally:
+            # The name only if it is one of ours: it comes from the caller.
+            tool = name if name in TOOLS else "unknown"
+            took = time.monotonic() - started
+            logger.info("tool=%s seconds=%.2f outcome=%s", tool, took, outcome)
 
     async def run_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         spec = TOOLS.get(name)

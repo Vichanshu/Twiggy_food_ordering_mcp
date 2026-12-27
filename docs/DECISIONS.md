@@ -383,3 +383,20 @@ cannot yet be viewed or deleted.
 - Bearer tokens are limited to 300 requests per user per minute. The count is per server
   instance, so it stops a runaway loop rather than enforcing an exact quota. A shared store was
   not added.
+
+## D36. Spare keys and a backup model; reads retried once (2026-12-27)
+
+**Decision:** Approved by the owner.
+
+- Up to five Google keys, used in order when the one before is out of quota or refused.
+- If no key of the main model answers, or the model is down, `gemini-3.5-flash-lite` is tried
+  with the same keys. Both happen only before any of the reply is on screen.
+- A read that gets no answer or a server error is tried once more, with 15 seconds for each try.
+  Changes are never retried.
+
+**Why:** the free quota is per project and model, and a second Gemini model needs no new
+dependency or account. It does not help if all of Google's service is down.
+
+**Limits:** every model call starts again with the first key, so a used-up one costs a moment
+each time. Keys from one project share a quota. Using several free projects to get round the
+limit may break Google's terms.

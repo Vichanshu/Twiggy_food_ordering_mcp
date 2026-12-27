@@ -42,14 +42,30 @@ async def refuse_mcp_stream() -> Response:
     return Response(status_code=405, headers={"Allow": "POST, DELETE"})
 
 
-def gemini(settings: Settings) -> BaseChatModel:
+def gemini(settings: Settings, model: str = "", key: str = "") -> BaseChatModel:
     return ChatGoogleGenerativeAI(
-        model=settings.genie_model,
+        model=model or settings.genie_model,
         # A placeholder keeps the service starting without a key; chats then fail.
-        api_key=settings.google_api_key.get_secret_value() or "not-configured",
+        api_key=key or next(iter(settings.google_api_keys()), "not-configured"),
         timeout=20,
         # The graph does its own waiting when the model is busy or fails.
         max_retries=1,
+    )
+
+
+def genie_agent(settings: Settings, web: httpx.AsyncClient) -> agent_api.Genie:
+    """Genie with one model client for each key, for the model and for its backup."""
+    keys = settings.google_api_keys() or ["not-configured"]
+    models = [gemini(settings, key=key) for key in keys]
+    backup = settings.genie_backup_model
+    return agent_api.Genie(
+        settings,
+        web,
+        models[0],
+        lambda chat: open_memory(settings.direct_url.get_secret_value(), chat),
+        tracing=tracing(settings),
+        spare_keys=models[1:],
+        backups=[gemini(settings, backup, key) for key in keys] if backup else [],
     )
 
 
@@ -84,13 +100,7 @@ def create_app(
     app.add_middleware(request_id.RequestId)
     app.include_router(router)
     app.include_router(agent_api.router)
-    app.state.genie = genie or agent_api.Genie(
-        settings,
-        web,
-        gemini(settings),
-        lambda chat: open_memory(settings.direct_url.get_secret_value(), chat),
-        tracing=tracing(settings),
-    )
+    app.state.genie = genie or genie_agent(settings, web)
     # Mounted last at the root so that /mcp is served as is, with no redirect to /mcp/.
     app.mount("/", mcp_app)
     return app

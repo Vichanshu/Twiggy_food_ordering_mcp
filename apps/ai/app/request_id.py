@@ -15,6 +15,8 @@ HEADER = "x-request-id"
 SAFE_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
 
 current: ContextVar[str] = ContextVar("request_id", default="")
+# The Genie chat being answered, if any.
+chat: ContextVar[str] = ContextVar("chat_id", default="")
 
 
 class RequestId:
@@ -42,15 +44,18 @@ class RequestId:
 
 
 def log_to_console() -> None:
-    """Prints this service's own log lines, each with the id of its request."""
+    """Prints this service's own log lines, each with the ids of its request
+    and chat."""
 
     def add_id(record: logging.LogRecord) -> bool:
         record.request_id = current.get() or "-"
+        record.chat_id = chat.get() or "-"
         return True
 
     handler = logging.StreamHandler()
     handler.addFilter(add_id)
-    handler.setFormatter(logging.Formatter("%(request_id)s %(levelname)s %(name)s: %(message)s"))
+    ids = "%(request_id)s chat=%(chat_id)s"
+    handler.setFormatter(logging.Formatter(ids + " %(levelname)s %(name)s: %(message)s"))
     # Only our own loggers: a library's INFO lines could hold URLs and input.
     app_logger = logging.getLogger("app")
     app_logger.handlers = [handler]

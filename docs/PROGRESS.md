@@ -329,3 +329,13 @@ after deployment.
 Rewrote the README around trying and running the project, with limitations. Added to ARCHITECTURE
 why it is built this way, and `docs/DEMO.md`. No code changed. The live checks of issue 19 were
 postponed, so the stall fix and the demo steps are not verified on the live site.
+
+## Issue 26: reliability and observability (2026-12-27)
+
+Added spare keys and a backup model, one more try for a failed read, and a log line for each model
+and tool call (D36). Backoff and friendly messages were already there. No migration or contract
+change.
+
+301 AI tests pass, 3 skipped, including simulated model failures and lost replies. With real
+models, the backup finished a turn that the main model had started with a tool call, and an
+invalid key moved to the next one.
