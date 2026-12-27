@@ -1257,6 +1257,16 @@ The conversation's fields, plus `messages` (each `role` is `user` or `assistant`
 }
 ```
 
+### `POST /api/voice`
+
+Turn speech into text. The body is the recording, as `Content-Type: audio/wav`, at most 30 seconds (1,000,000 bytes). Hindi is written in English letters. The text is only returned: nothing is sent to Genie. Limits: 10 a minute and 100 a day per user.
+
+**Auth:** session. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `forbidden`, `rate_limited`.
+
+```json
+{ "text": "ek masala dosa add kar do" }
+```
+
 ### `POST /api/chat`
 
 The reply text arrives in `token` events, piece by piece; join them in order. A typed answer to a question is refused, as `question_invalid` in the stream, if it arrived before the question opened or names another one. `rate_limited` also means the last message is still being answered.

@@ -9,6 +9,7 @@ import httpx
 import pytest
 from langchain_core.messages import AIMessage
 
+from app.agent import ambiguity, ordering, tools
 from tests.test_agent import (
     ASHA,
     TOKENS,
@@ -331,3 +332,33 @@ def test_a_refused_cancellation_reports_the_real_status(
         return await say(client, "yes")
 
     assert said in reply_text(with_chat(web, model, steps))
+
+
+@pytest.mark.parametrize(
+    ("said", "decision"),
+    [
+        ("Haan", "yes"),
+        ("haan, order kar do!", "yes"),
+        ("nahi", "no"),
+        ("rehne do", "no"),
+        ("haan, lekin do kar do", "other"),
+        ("haan par ek aur", "other"),
+        ("order mat karo", "other"),
+    ],
+)
+def test_only_a_whole_hinglish_yes_or_no_is_read(said: str, decision: str) -> None:
+    assert ordering.decide("confirmation", {"message": said}) == decision
+
+
+@pytest.mark.parametrize(
+    ("said", "allows"),
+    [("haan", True), ("haan kar do", True), ("haan lekin sirf paneer", False), ("nahi", False)],
+)
+def test_hinglish_permission_needs_a_clear_yes(said: str, allows: bool) -> None:
+    assert tools.is_clear_yes(said) is allows
+
+
+def test_hinglish_new_order_and_both() -> None:
+    assert tools.asks_for_new_order("naya order shuru karo")
+    assert not tools.asks_for_new_order("cart khali mat karo")
+    assert ambiguity.SAYS_ALL.search("dono ko do kar do")

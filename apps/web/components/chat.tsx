@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { CartData } from "@/components/cart";
 import { CartPanel, WIDE_SCREEN } from "@/components/cart-panel";
 import { CitySelect } from "@/components/city-select";
-import { CartIcon, SendIcon } from "@/components/icons";
+import { CartIcon, MicIcon, SendIcon, SpeakerIcon } from "@/components/icons";
+import { hush, record, speak } from "@/lib/voice";
 import { ActiveOrders } from "@/components/orders";
 import {
   applyEvent,
@@ -58,6 +59,9 @@ export function Chat() {
   const [problem, setProblem] = useState("");
   const [input, setInput] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
+  const [voice, setVoice] = useState<"idle" | "recording" | "writing">("idle");
+  const [aloud, setAloud] = useState(false);
+  const stopRecording = useRef<() => void>(undefined);
   // The history has been read, so an empty screen really is a new chat.
   const [ready, setReady] = useState(false);
   const cartVersion = useRef<number>(undefined);
@@ -186,6 +190,8 @@ export function Chat() {
     setItems((current) => [...current, { kind: "user", text: said }]);
     if (asksAboutCart(said)) setCartOpen(true);
     let refused = false;
+    let reply = "";
+    hush();
     const start = new AbortController();
     const timer = setTimeout(() => start.abort(), START_MS);
     try {
@@ -203,6 +209,7 @@ export function Chat() {
       }
       const finished = await readEvents(response.body, (event) => {
         setItems((current) => applyEvent(current, event));
+        if (event.type === "token") reply += event.text;
         if (event.type === "consent_required" || event.type === "confirmation_required") {
           setQuestion(event);
           void refreshCart();
@@ -211,6 +218,7 @@ export function Chat() {
         if (event.type === "tool_call" && event.name === "view_cart") setCartOpen(true);
         if (event.type === "error") setProblem("Reload the chat to see where things stand.");
       });
+      if (finished && aloud) speak(reply);
       if (!finished) {
         setProblem(
           "The reply stopped before it finished. Reload the chat to check. " +
@@ -228,6 +236,37 @@ export function Chat() {
     // Not awaited: a slow cart must not keep the screen locked.
     void refreshCart();
     return !refused;
+  }
+
+  async function transcribe(wav: ArrayBuffer | null) {
+    setVoice("writing");
+    try {
+      if (!wav) throw new Error("Could not use that recording. Please type instead.");
+      const response = await fetch("/api/voice", {
+        method: "POST",
+        headers: { "Content-Type": "audio/wav" },
+        body: wav,
+      });
+      if (!response.ok) throw await failure(response);
+      const { text } = (await response.json()) as { text: string };
+      // Added to the box for the user to check: nothing is sent by itself.
+      setInput((typed) => [typed, text].filter(Boolean).join(" ").slice(0, 2000));
+      setProblem("");
+    } catch (error) {
+      setProblem(message(error));
+    }
+    setVoice("idle");
+  }
+
+  async function toggleRecording() {
+    if (voice === "recording") return stopRecording.current?.();
+    hush();
+    try {
+      stopRecording.current = await record((wav) => void transcribe(wav));
+      setVoice("recording");
+    } catch {
+      setProblem("The microphone could not be used. Allow it in your browser, or type instead.");
+    }
   }
 
   async function submit(event: React.FormEvent) {
@@ -276,6 +315,18 @@ export function Chat() {
           <nav className="flex items-center gap-0.5 text-sm">
             <button type="button" className="nav-link" onClick={newChat} disabled={busy}>
               New chat
+            </button>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Read replies aloud"
+              aria-pressed={aloud}
+              onClick={() => {
+                if (aloud) hush();
+                setAloud(!aloud);
+              }}
+            >
+              <SpeakerIcon on={aloud} />
             </button>
             <Link className="nav-link" href="/orders">
               Orders
@@ -381,11 +432,27 @@ export function Chat() {
                 <input
                   className="min-w-0 flex-1 bg-transparent py-1.5 text-base outline-none"
                   aria-label="Message"
-                  placeholder="Message Genie"
+                  placeholder={
+                    voice === "recording"
+                      ? "Listening… press the microphone to finish"
+                      : voice === "writing"
+                        ? "Writing down what you said…"
+                        : "Message Genie"
+                  }
                   maxLength={2000}
                   value={input}
                   onChange={(event) => setInput(event.target.value)}
                 />
+                <button
+                  type="button"
+                  aria-label={voice === "recording" ? "Stop recording" : "Speak your message"}
+                  aria-pressed={voice === "recording"}
+                  className={`icon-button shrink-0 ${voice === "recording" ? "animate-pulse text-red-600" : ""}`}
+                  disabled={voice === "writing" || !chatId}
+                  onClick={toggleRecording}
+                >
+                  <MicIcon />
+                </button>
                 <button
                   type="submit"
                   aria-label="Send"

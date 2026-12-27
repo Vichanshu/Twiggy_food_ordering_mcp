@@ -15,7 +15,7 @@ from langchain_core.tools import BaseTool
 from app.agent import tools as rules
 
 # A change to several dishes is meant when the user says so or names each of them.
-SAYS_ALL = re.compile(r"\b(both|all|each|every|everything)\b", re.IGNORECASE)
+SAYS_ALL = re.compile(r"\b(both|all|each|every|everything|dono|sab|saare)\b", re.IGNORECASE)
 
 
 def words(text: str) -> list[str]:

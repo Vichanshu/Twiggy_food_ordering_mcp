@@ -2,6 +2,7 @@ import { z } from "zod";
 import * as auth from "./auth";
 import * as catalog from "./catalog";
 import * as chat from "./chat";
+import * as voice from "./voice";
 import type { ErrorCode } from "./common";
 import * as orders from "./orders";
 
@@ -382,6 +383,16 @@ export const endpoints: Endpoint[] = [
     response: chat.conversationDetailResponse,
     mock: "conversation-detail",
     errors: [AUTH, "not_found"],
+  },
+  {
+    method: "post",
+    path: "/api/voice",
+    summary: "Turn a WAV recording of at most 30 seconds into text",
+    auth: "session",
+    status: 200,
+    response: voice.voiceResponse,
+    mock: "voice",
+    errors: [INPUT, AUTH, "forbidden", "rate_limited"],
   },
   {
     method: "post",

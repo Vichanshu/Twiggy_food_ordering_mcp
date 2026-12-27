@@ -104,9 +104,9 @@ cancelling, D29) are merged; production has its tables and migrations. Issue 15
 (the screens, D30) is merged (pull request 44). Issues 24 (regression tests,
 `scripts/test.sh`), 18 (agent evaluation, EVALUATION.md, D32), 16 (live order
 status and the `/orders` history page, D31) and 17 (usual order, D34) are done. Issue 19 (D35)
-is still open: hardening (pull request 51) and a fix for stalling MCP connections (52) are
-merged, but the fix is not measured on the live site and the 15 live task checks are not run; the
-owner postponed them. Issue 20 is closed. Issue 26 (D36) is on `feat/26-reliability`.
+is still open: the live checks ran (see PROGRESS) and some MCP requests there still time out.
+Issues 20 and 26 (D36) are closed. Issue 21 (Hinglish and voice, D37) is built on
+`feat/21-hinglish-voice`; production needs `SARVAM_API_KEY` on the AI service.
 
 Everything stays on Vercel; the planned AWS move was dropped (D35).
 

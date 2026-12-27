@@ -227,6 +227,12 @@ allergens allowed is not streamed, so no dish appears before its label.
   chat". Nothing is ever sent again by the screen itself.
 - The session is an HttpOnly cookie, and a new MCP token is held only on screen.
 
+**Voice (D37).** The browser records at most 30 seconds and converts it to a
+16 kHz WAV (`lib/voice.ts`). `POST /api/voice` checks the session and the rate
+limit and passes it to the Python service's `/agent/transcribe`, which holds the
+Sarvam key. The text goes into the message box and is sent only when the user
+presses send. Replies are read aloud by the browser's own voice, if turned on.
+
 LangGraph's tables live in the `langgraph` schema. Create them once per database,
 from `apps/ai`:
 
@@ -242,8 +248,8 @@ DIRECT_URL='<production direct string>' python -m app.agent.memory
 ```
 
 The deployed Python service needs `DIRECT_URL`, `INTERNAL_SERVICE_KEY` and
-`GOOGLE_API_KEY` as well. `GENIE_MODEL`, `GENIE_BACKUP_MODEL` and the spare keys
-`GOOGLE_API_KEY_2` to `_5` are optional.
+`GOOGLE_API_KEY` as well. `GENIE_MODEL`, `GENIE_BACKUP_MODEL`, the spare keys
+`GOOGLE_API_KEY_2` to `_5` and `SARVAM_API_KEY` (voice input) are optional.
 
 To debug the graph, set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` in
 `apps/ai/.env`. Each message then appears in LangSmith as a trace of its nodes,

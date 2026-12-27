@@ -34,6 +34,7 @@ Or sign up on the web app and chat with Genie.
 - Genie asks when a request is unclear, remembers lasting tastes, and can order
   your usual.
 - Order status updates live on the web app.
+- Genie understands Hinglish. You can speak a message and have replies read aloud.
 
 How it works, and why, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A
 walkthrough to show it is in [docs/DEMO.md](docs/DEMO.md).
@@ -77,7 +78,8 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 `GOOGLE_API_KEY` comes from Google AI Studio and is only needed to chat with
-Genie; the MCP server works without it. `http://localhost:8000/health` should
+Genie; the MCP server works without it. `SARVAM_API_KEY`, from the Sarvam
+dashboard, turns on the microphone button. `http://localhost:8000/health` should
 report `"database": "ok"`. Then open `http://localhost:3000/signup`.
 
 Only ever put **development** database strings in a local `.env`.
@@ -178,7 +180,11 @@ failures and limits are in [docs/EVALUATION.md](docs/EVALUATION.md).
 | Cost | $0.0032 per case at list price |
 | Public `/mcp`, no model | 40 of 40 |
 
-These ran locally, before the usual-order feature and the deployment hardening.
+These ran locally, before the usual-order feature, the deployment hardening and
+the four Hinglish cases added later, which passed on their own run.
+
+On the deployed site (2026-12-27): the public `/mcp` cases passed 59 of 64, and
+15 sample intents with 8 safety chats passed 22 of 23.
 
 **A failure we found and fixed.** "A dessert under 150" ordered Pani Puri: Genie
 searched dish names for "dessert", which is a restaurant cuisine, found nothing
@@ -199,8 +205,11 @@ same cases then ordered Gulab Jamun, or said there is none and added nothing.
 - The content security policy blocks framing, not scripts.
 - On the free model tier there are 500 requests a day for each Google project.
   Spare keys (`GOOGLE_API_KEY_2` to `_5`) and a backup model can be set.
-- Live checks are incomplete. On the deployed site some MCP connections stalled;
-  a fix is deployed but has not been measured there yet.
+- On the deployed site some MCP requests are still slow or time out. A probe of
+  1,000 connection notices found no stall, but the longer runs did, and the
+  cause is not known.
+- Voice: the recording (at most 30 seconds) is sent to Sarvam and not stored by
+  Twiggy. Order summaries and fixed messages stay in English.
 
 ## Changing Python dependencies
 

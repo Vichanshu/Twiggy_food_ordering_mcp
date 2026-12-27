@@ -39,10 +39,11 @@ TOOL_TIMEOUT_SECONDS = 35
 
 # reset empties the cart, so the user's own latest message has to ask for that.
 NEW_ORDER = re.compile(
-    r"\b(start over|start again|start afresh|new order|(clear|empty|reset) (my |the )?cart)\b",
+    r"\b(start over|start again|start afresh|new order|(clear|empty|reset) (my |the )?cart"
+    r"|naya order|cart (khali|clear|empty) (kar|karo))\b",
     re.IGNORECASE,
 )
-NEGATION = re.compile(r"\b(not|don['’]?t|never)\b", re.IGNORECASE)
+NEGATION = re.compile(r"\b(not|don['’]?t|never|nahi|nahin|mat)\b", re.IGNORECASE)
 
 
 def asks_for_new_order(message: str) -> bool:
@@ -88,9 +89,9 @@ def merge_limits(limits: dict[str, Any], arguments: dict[str, Any]) -> dict[str,
 
 # The whole reply must be a yes, so "ok, show me veg options" is not one.
 CLEAR_YES = re.compile(
-    r"\s*(yes|yeah|yep|sure|ok|okay|go ahead|allow( it| non[- ]?veg)?)"
+    r"\s*(yes|yeah|yep|sure|ok|okay|go ahead|ji haan|haan|han|allow( it| non[- ]?veg)?)"
     r"(\W+(yes|please|i want|i would like|i do|want|it|non[- ]?veg|food|today|now"
-    r"|for this chat|for now|only|allow|go ahead))*\W*",
+    r"|for this chat|for now|only|allow|go ahead|haan|ji|kar do|karo))*\W*",
     re.IGNORECASE,
 )
 

@@ -339,3 +339,20 @@ change.
 301 AI tests pass, 3 skipped, including simulated model failures and lost replies. With real
 models, the backup finished a turn that the main model had started with a tool call, and an
 invalid key moved to the next one.
+
+## Issue 19: live checks (2026-12-27)
+
+On the deployed site: 1,000 MCP `notifications/initialized` posts (500 through the web app, 500
+direct) with no stall; public `/mcp` cases 59 of 64 (failed: `intent-02`, `intent-03`,
+`intent-36`, `intent-39`, `adv-unrelated-at-confirm`, several with timeouts); 15 sample intents
+and 8 safety chats through Genie 22 of 23 (`intent-25` changed a quantity instead of asking).
+Some requests still took 30 to 300 seconds or timed out, including connection notices. Whether
+that is the deployment or the laptop's network is not known, so issue 19 stays open.
+
+## Issue 21: Hinglish and voice (2026-12-27)
+
+Built on `feat/21-hinglish-voice` (D37). Web 426 tests and AI 322 tests pass (3 skipped), on a
+local database. With real services, locally: the four Hinglish cases passed; Sarvam wrote four
+computer-spoken Hinglish sentences correctly; and in a browser a clip fed in place of the
+microphone was recorded, transcribed, sent by hand and answered in Hinglish, read aloud. Not
+tried: a person's own voice, other browsers, phones and the deployed site.
