@@ -81,6 +81,12 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
 - Required of issues 13 and 14: get the user's actual approval before calling
   `approve` or placing an order (D21), and before cancelling one (D22).
 - Decisions D15 to D23 override older issue texts.
+- Ambiguity handling and word-order search are on `fix/genie-ambiguity`: the full run passes
+  58 of 58 and ambiguity runs 24 of 28 (`docs/EVALUATION.md`). Open: "make it two" changes one
+  dish without asking, and a stated taste is confirmed instead of applied.
+- Issue 17 (preference memory) has an approved plan, to start after that branch merges: "usual"
+  is the order placed most often, ignoring cancelled ones; only lasting, stated preferences are
+  saved, newer ones winning.
 
 ## Next
 

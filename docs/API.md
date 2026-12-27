@@ -329,7 +329,7 @@ orders, `dish_id`, `name`, `veg_type` and `allergens` come from the dish,
 - A closed restaurant is left out of search unless `open_only=false`. Its menu and dishes are shown, with `open_now: false`.
 - `hidden_unsafe_dishes` counts dishes that passed the other filters but were unsafe.
 - `max_price` and `max_total` each limit the price of one dish; the cart checks the real total. The profile budget filters nothing.
-- `query` ignores case and matches part of a name. A match on the restaurant's name keeps all its dishes.
+- `query` ignores case. A name matches when it contains every word of the query, in any order, so `butter paneer` finds `Paneer Butter Masala`. A match on the restaurant's name keeps all its dishes.
 - A restaurant's `eta_minutes` is that of its fastest listed dish, or of its fastest dish if none are listed.
 
 ### `GET /api/restaurants`

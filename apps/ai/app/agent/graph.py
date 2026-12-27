@@ -32,7 +32,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.store.base import BaseStore
 
-from app.agent import ordering
+from app.agent import ambiguity, ordering
 from app.agent import tools as rules
 from app.agent.state import RunContext, State
 
@@ -63,6 +63,9 @@ PROMPT = """You are Twiggy Genie. You help one user order food.
 
 - Use the tools for every fact about restaurants, dishes, prices, the cart and orders.
 - Never invent dishes, prices, fees or delivery details.
+- If the user named a dish and only differently named dishes are found, say their
+  names and ask before adding one. If nothing is found, search again with fewer
+  words before saying it is not available.
 - search_restaurants' query matches dish names only. For a kind of food, such as a
   dessert or Chinese food, use cuisine instead: Biryani, Chinese, Desserts, Healthy,
   North Indian, Seafood, South Indian or Street Food.
@@ -74,7 +77,24 @@ PROMPT = """You are Twiggy Genie. You help one user order food.
   Never pass an allowed allergen in exclude_allergens.
 - When the user states a budget, diet, allergy or time limit, pass it to the tools.
 - The profile's budget is only a preference: never pass it as max_total.
-- Ask one short question only if the answer changes what would be ordered.
+- Ask when the choice would change the order, and act when it is clear. First use
+  what the user said, this chat, the cart and the profile to settle it.
+- Before add_to_cart, check the menu or search results for other dishes that fit
+  what the user said. If more than one does, such as the same name and price with
+  different spice levels, or regular, combo and large sizes, add none of them.
+  Say how they differ and ask which. Add the other dishes that are clear.
+- A dish with no number means one serving, and so does "some", unless the chat
+  says more, such as how many people are eating.
+- Work out "that one", "it" or "the cheaper one" from the chat first. Ask only if
+  it could still mean more than one thing.
+- Do not ask if only one dish fits or if a detail the user gave picks one (price,
+  spice, size, rating).
+- When the user leaves the choice to you, such as "you pick", "whichever is best"
+  or "anything suitable", choose a suitable dish yourself, add it and say which.
+  Do not ask, even if several dishes fit or share a name.
+- If add_to_cart holds a dish back, do what its reply says.
+- When the user answers, finish their first request, with its quantity, without
+  making them repeat it. Ask one short question at a time.
 - If a request cannot be met safely, say why and offer an alternative.
 - If the user wants non-veg food and the profile's diet does not allow it, call
   ask_to_allow_nonveg. Do not refuse and do not ask in your own words. Never offer
@@ -341,6 +361,9 @@ def build_graph(
         user_messages = [str(m.text) for m in messages if isinstance(m, HumanMessage)]
         limits = state.get("limits", {})
         cart_unknown = state.get("cart_unknown", False)
+        # The cart and preferences as they were when the user spoke.
+        facts = json.loads(state.get("context", ""))
+        unclear = ambiguity.unclear_quantity_changes(messages, facts)
         results: list[ToolMessage] = []
         # One question per turn, so a yes can only mean one thing.
         asked: dict[str, Any] = {}
@@ -392,6 +415,26 @@ def build_graph(
             elif name == "add_to_cart" and cart_unknown:
                 reply = {"code": "forbidden", "message": "Call view_cart before adding again"}
                 ok = False
+            elif name == "add_to_cart" and arguments.get("dish_id") in unclear:
+                reply = {
+                    "code": "unclear_change",
+                    "message": "Not changed: it is not clear which dish you mean",
+                    "next": "Ask which dish, or whether they mean all of them.",
+                }
+                ok = False
+            elif name == "add_to_cart" and (
+                refusal := await ambiguity.same_name_dishes(
+                    arguments, messages, facts, runtime.context.tools["get_menu"]
+                )
+            ):
+                reply, ok = refusal, False
+                if saving := ambiguity.restrictions_only(arguments):
+                    saved, kept = await rules.call_tool(runtime.context.tools[name], saving)
+                    if kept:
+                        # The cart moved on, so an earlier preview is no longer the order.
+                        gate = None
+                    else:
+                        reply = saved
             else:
                 reply, ok = await rules.call_tool(runtime.context.tools[name], arguments)
                 # A lost reply may still have changed the cart, so never add again blindly.
@@ -454,6 +497,7 @@ def build_graph(
         text = str(last.text) or "Sorry, I have no answer for that."
         allowed = runtime.context.allowed_allergens
         warning = rules.turn_warning(state["messages"], allowed, text)
+        warning += ambiguity.not_added_note(state["messages"])
         # A streamed reply is on screen already; only the warning is left to send.
         rest = warning if last.additional_kwargs.get("shown") else text + warning
         if rest:

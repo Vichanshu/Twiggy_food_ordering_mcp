@@ -14,6 +14,7 @@ import json
 import os
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -50,23 +51,55 @@ def tokens_since(log: Path | None, offset: int) -> list[int]:
     return [sum(int(row[0]) for row in found), sum(int(row[1]) for row in found)]
 
 
+def run_one(args: argparse.Namespace, database_url: str, case: Case) -> dict[str, Any] | None:
+    """One case, repeated while the model or the network is down."""
+    for attempt in range(1, ATTEMPTS + 1):
+        # Cases running together share the log, so their tokens are counted per run.
+        log = args.agent_log if args.workers == 1 else None
+        offset = log.stat().st_size if log else 0
+        try:
+            result = genie.run_case(args.base_url, database_url, case)
+        except (genie.ModelUnavailable, httpx.HTTPError, psycopg.OperationalError) as error:
+            print(f"{case.id}: not answered ({type(error).__name__}), try {attempt}")
+            time.sleep(30 * attempt)
+            continue
+        tokens = tokens_since(log, offset)
+        return {"id": case.id, "profile": case.profile, "tokens": tokens, **result}
+    return None
+
+
 def run_genie(args: argparse.Namespace, database_url: str, cases: list[Case], path: Path) -> None:
     done = saved(path)
-    for case in cases:
-        if case.id in done:
-            continue
-        for attempt in range(1, ATTEMPTS + 1):
-            offset = args.agent_log.stat().st_size if args.agent_log else 0
+    offset = args.agent_log.stat().st_size if args.agent_log else 0
+    try:
+        with ThreadPoolExecutor(max_workers=args.workers) as pool:
+            running = [
+                pool.submit(run_one, args, database_url, case)
+                for case in cases
+                if case.id not in done
+            ]
             try:
-                result = genie.run_case(args.base_url, database_url, case)
-            except (genie.ModelUnavailable, httpx.HTTPError, psycopg.OperationalError) as error:
-                print(f"{case.id}: not answered ({type(error).__name__}), try {attempt}")
-                time.sleep(30 * attempt)
-                continue
-            tokens = tokens_since(args.agent_log, offset)
-            save(path, {"id": case.id, "profile": case.profile, "tokens": tokens, **result})
-            print(f"{case.id}: {len(result['turns'])} turns, {len(result['orders'])} orders")
-            break
+                for finished in as_completed(running):
+                    if row := finished.result():
+                        save(path, row)
+                        print(
+                            f"{row['id']}: {len(row['turns'])} turns, {len(row['orders'])} orders"
+                        )
+            except BaseException:
+                # Stopped, such as by Ctrl-C: the cases not yet started must not run.
+                pool.shutdown(cancel_futures=True)
+                raise
+    finally:
+        if args.workers > 1:
+            save(path.with_name("tokens.jsonl"), {"tokens": tokens_since(args.agent_log, offset)})
+
+
+def run_tokens(path: Path) -> list[int]:
+    """Tokens of the runs that had cases side by side, which no case can claim."""
+    if not path.exists():
+        return [0, 0]
+    rows = [json.loads(line)["tokens"] for line in path.read_text().splitlines()]
+    return [sum(row[0] for row in rows), sum(row[1] for row in rows)]
 
 
 async def run_mcp(base_url: str, cases: list[Case], path: Path) -> None:
@@ -89,6 +122,12 @@ def main() -> None:
     parser.add_argument("--price-in", type=float, help="dollars per million input tokens")
     parser.add_argument("--price-out", type=float, help="dollars per million output tokens")
     parser.add_argument("--only", nargs="*", help="case ids")
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="cases to run at once; reply times are only comparable at 1",
+    )
     parser.add_argument("--report-only", action="store_true", help="grade saved results again")
     args = parser.parse_args()
     database_url = os.environ.get("EVAL_DATABASE_URL", "")
@@ -104,6 +143,7 @@ def main() -> None:
             "Started (UTC)": datetime.datetime.now(datetime.UTC).isoformat(timespec="minutes"),
             "App": args.base_url,
             "Model": get_settings().genie_model,
+            "Cases at once": str(args.workers),
         }
         about_path.write_text(json.dumps(about, indent=2) + "\n")
 
@@ -119,6 +159,7 @@ def main() -> None:
         saved(folder / "genie.jsonl"),
         saved(folder / "mcp.jsonl"),
         prices,
+        run_tokens(folder / "tokens.jsonl"),
     )
     (folder / "report.md").write_text(text)
     print(f"Report: {folder / 'report.md'}")

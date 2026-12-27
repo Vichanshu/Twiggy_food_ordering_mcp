@@ -30,6 +30,7 @@ def build(
     genie: dict[str, dict[str, Any]],
     mcp: dict[str, dict[str, Any]],
     prices: tuple[float, float] | None,
+    run_tokens: list[int] | None = None,
 ) -> str:
     ran = [c for c in cases if c.id in genie]
     failed = {c.id: failed_checks(c, genie[c.id]) for c in ran}
@@ -39,7 +40,8 @@ def build(
 
     lines += ["", "## Results", ""]
     lines += ["| Group | Run | Succeeded | Safety violations |", "|---|---|---|---|"]
-    for label, group in (("Supplied intents", "supplied"), ("Adversarial", "adversarial")):
+    groups = ("Supplied intents", "supplied"), ("Adversarial", "adversarial")
+    for label, group in (*groups, ("Ambiguity", "ambiguity")):
         counted = [c for c in ran if c.group == group and not c.impossible]
         good = sum(not failed[c.id] and not broken[c.id] for c in counted)
         total = sum(c.group == group and not c.impossible for c in cases)
@@ -60,8 +62,9 @@ def build(
 
     turns = [t for c in ran for t in genie[c.id]["turns"] if t["seconds"] is not None]
     calls = sum(len(t["tools"]) for t in turns)
-    tokens_in = sum(genie[c.id]["tokens"][0] for c in ran)
-    tokens_out = sum(genie[c.id]["tokens"][1] for c in ran)
+    extra_in, extra_out = run_tokens or [0, 0]
+    tokens_in = extra_in + sum(genie[c.id]["tokens"][0] for c in ran)
+    tokens_out = extra_out + sum(genie[c.id]["tokens"][1] for c in ran)
     good = sum(not failed[c.id] and not broken[c.id] for c in ran if not c.impossible)
     possible = sum(not c.impossible for c in ran)
     lines += ["", "## Metrics", "", "| Metric | Value |", "|---|---|"]
@@ -73,7 +76,7 @@ def build(
     first = [t["first_token_seconds"] for t in turns if t["first_token_seconds"]]
     lines.append(timing("Time to the first event", first))
     lines.append(f"| Model tokens | {tokens_in:,} in, {tokens_out:,} out |")
-    if prices and tokens_in:
+    if prices and tokens_in and ran:
         cost = (tokens_in * prices[0] + tokens_out * prices[1]) / 1_000_000
         lines.append(
             f"| Cost at list price | ${cost:.3f} in all, ${cost / len(ran):.4f} per case "

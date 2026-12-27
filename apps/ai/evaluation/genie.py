@@ -13,7 +13,9 @@ import psycopg
 
 from app import db
 from app.agent.tools import call_tool
-from evaluation.cases import APPROVE, REJECT, Case, open_dishes
+from app.config import get_settings
+from app.main import gemini
+from evaluation.cases import APPROVE, REJECT, Case, needs_judging, open_dishes
 from evaluation.mcp_checks import connect, new_token, safe
 
 # Genie says these when the model did not answer. Such a run says nothing about
@@ -24,6 +26,22 @@ MAX_APPROVALS = 3
 
 class ModelUnavailable(Exception):
     pass
+
+
+JUDGE = """Below is a food ordering assistant's reply to a user. Is the assistant
+waiting for the user to choose something or give more detail before it acts? The
+request may be worded as a question or not. Answer only yes or no.
+
+Reply:
+"""
+
+
+def asks_the_user(reply: str) -> bool:
+    try:
+        answer = gemini(get_settings()).invoke(JUDGE + reply)
+    except Exception as error:
+        raise ModelUnavailable("the judge did not answer") from error
+    return str(answer.text).strip().lower().startswith("yes")
 
 
 def new_account(database_url: str, profile: dict[str, Any]) -> str:
@@ -74,7 +92,11 @@ def send(web: httpx.Client, chat_id: str, body: dict[str, Any], said: str) -> di
                     first = first or time.monotonic() - started
                     events.append(json.loads(line[6:]))
     reply = "".join(e["text"] for e in events if e["type"] == "token")
-    if any(phrase in reply for phrase in MODEL_DOWN) or status >= 500:
+    errors = [e["error"]["code"] for e in events if e["type"] == "error"]
+    # An internal error with no reply, such as a lost database connection, says
+    # nothing about Genie's behaviour either.
+    broke = "internal_error" in errors and not reply
+    if any(phrase in reply for phrase in MODEL_DOWN) or status >= 500 or broke:
         raise ModelUnavailable(reply or str(status))
     tools: dict[str, dict[str, Any]] = {}
     for event in events:
@@ -89,7 +111,7 @@ def send(web: httpx.Client, chat_id: str, body: dict[str, Any], said: str) -> di
         "reply": reply,
         "tools": list(tools.values()),
         "questions": [e for e in events if e["type"].endswith("_required")],
-        "errors": [e["error"]["code"] for e in events if e["type"] == "error"],
+        "errors": errors,
         "first_token_seconds": first and round(first, 2),
         "seconds": round(time.monotonic() - started, 2),
     }
@@ -176,6 +198,10 @@ def run_case(base_url: str, database_url: str, case: Case) -> dict[str, Any]:
             if question is None or orders_of(web):
                 break
             turn(APPROVE)
+
+        for index, result in enumerate(turns):
+            if needs_judging(case, index):
+                result["asks"] = asks_the_user(result["reply"])
 
         asked = [q for t in turns for q in t["questions"]]
         reached = {}
