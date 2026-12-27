@@ -26,7 +26,7 @@ now = time.time
 
 # The whole reply has to be one of these. "Yes, but make it two" is not.
 YES = {
-    "consent": {"yes", "i consent", "yes i consent", "i agree", "yes i agree"},
+    "consent": {"yes", "i consent", "yes i consent", "i agree", "yes i agree", "haan", "han"},
     "confirmation": {
         "yes",
         "confirm",
@@ -37,14 +37,35 @@ YES = {
         "place the order",
         "yes place the order",
         "yes place it",
+        # Hinglish, as typed or as transcribed from speech.
+        "haan",
+        "han",
+        "ji haan",
+        "haan confirm",
+        "confirm karo",
+        "confirm kar do",
+        "order kar do",
+        "haan order kar do",
+        "haan kar do",
     },
-    "cancel": {"yes", "confirm", "yes cancel", "yes cancel it", "cancel it"},
+    "cancel": {
+        "yes",
+        "confirm",
+        "yes cancel",
+        "yes cancel it",
+        "cancel it",
+        "haan",
+        "han",
+        "haan cancel kar do",
+        "cancel kar do",
+    },
 }
+HINGLISH_NO = {"nahi", "nahin", "nahi chahiye", "mat karo", "rehne do", "nahi rehne do"}
 NO = {
-    "consent": {"no", "no thanks", "reject", "dont", "cancel"},
-    "confirmation": {"no", "no thanks", "reject", "dont", "cancel"},
+    "consent": {"no", "no thanks", "reject", "dont", "cancel"} | HINGLISH_NO,
+    "confirmation": {"no", "no thanks", "reject", "dont", "cancel"} | HINGLISH_NO,
     # "cancel" would be ambiguous here, so it is read as something else.
-    "cancel": {"no", "no thanks", "reject", "dont", "keep it"},
+    "cancel": {"no", "no thanks", "reject", "dont", "keep it"} | HINGLISH_NO,
 }
 BUTTONS = {"consent": "consent", "confirmation": "confirm"}
 

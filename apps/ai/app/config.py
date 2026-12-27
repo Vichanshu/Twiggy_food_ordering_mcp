@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     genie_model: str = "gemini-3.1-flash-lite"
     # Tried when the model above cannot answer with any key. Empty turns it off.
     genie_backup_model: str = "gemini-3.5-flash-lite"
+    # Speech to text for the microphone button. Empty turns voice input off.
+    sarvam_api_key: SecretStr = SecretStr("")
     # Optional tracing of the agent's steps in LangSmith, for debugging. Traces
     # hold the chat, the profile and the cart, so it is off unless turned on.
     langsmith_tracing: bool = False

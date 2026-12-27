@@ -400,3 +400,19 @@ dependency or account. It does not help if all of Google's service is down.
 **Limits:** every model call starts again with the first key, so a used-up one costs a moment
 each time. Keys from one project share a quota. Using several free projects to get round the
 limit may break Google's terms.
+
+## D37. Hinglish, and voice through Sarvam (2026-12-27)
+
+**Decision:** Approved by the owner.
+
+- Genie replies in Hinglish to Hinglish. A few whole replies such as "haan order kar do" and
+  "rehne do" count as yes or no. Anything longer is not an approval, as in English.
+- Speech is turned into text by Sarvam (`saaras:v4`, Hindi in English letters), on the server.
+- The text is put in the box, never sent by itself.
+- Replies are read aloud by the browser.
+
+**Why:** the browser's own speech recognition does not work everywhere, and using Gemini would
+spend the same small quota Genie needs. Sarvam has its own credits and is built for Indian speech.
+
+**Limits:** 10 recordings a minute and 100 a day per user, counted per server instance. The
+words the code writes itself, such as the order summary, stay in English.
