@@ -290,3 +290,14 @@ changed, and there is no migration or new dependency.
 build against `dev`: an order placed over the API appeared without a reload,
 status changed live, and with `EventSource` blocked each order was polled once
 every 5 seconds. Not tested behind Caddy or on Vercel.
+
+## Issue 17: preference memory from past orders (2026-12-27)
+
+Preferences were already saved per user (issue 13). Added: "my usual", counted from order history
+in code, and a stricter rule for what is remembered, newest first (D34). No migration or contract
+change. 285 AI tests pass, 3 skipped.
+
+Tried with the real model against `dev`: the usual was added after two orders of one dish and a
+newer order of another; with no history Genie said so; a usual that now breaks an allergy was not
+added, and Genie asked permission as in D28; "something spicy today" was not saved and "I never
+like oily food, remember that" was. The full evaluation was not rerun.

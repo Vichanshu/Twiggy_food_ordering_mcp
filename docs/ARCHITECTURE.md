@@ -74,7 +74,7 @@ The graph, built in `apps/ai/app/agent/graph.py`:
 ```mermaid
 flowchart TD
     start([Your message]) --> load_context
-    load_context["<b>load_context</b><br/>Read profile, cart and preferences<br/>Reset the turn count"]
+    load_context["<b>load_context</b><br/>Read profile, cart, orders and preferences<br/>Reset the turn count"]
     load_context --> agent
     agent["<b>agent</b><br/>Gemini decides: call a tool, or reply"]
     agent -->|wants a tool| tools
@@ -131,7 +131,8 @@ answer is refused if it arrived before the question opened, or names another one
   sent as a hard limit unless the user typed that amount.
 - Saved per chat: messages and the limits the user stated (budget, diet,
   allergies, time). The limits are added to later calls; exclusions only add up.
-- Saved per user: preferences. The profile overrides them.
+- Saved per user: preferences, newest first. The profile overrides them.
+- "My usual" is not saved: code counts it from the latest 20 orders on each message (D34).
 - Non-veg for one chat (D27): the model calls `ask_to_allow_nonveg`, code asks a
   fixed question, and only a clear yes in the very next message records it.
 - Allergens for one chat (D28) work the same way. The question names exactly the

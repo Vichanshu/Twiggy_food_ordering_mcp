@@ -49,6 +49,9 @@ FAILURE_RETRIES = 2
 # Google's client raises httpx2 timeouts; other model clients raise httpx ones.
 MODEL_FAILURES = (httpx.TimeoutException, httpx2.TimeoutException, ModelAPIError)
 MAX_PREFERENCES = 20
+# Past orders read to find the usual one, and how many of them the model sees.
+ORDER_HISTORY = 20
+RECENT_ORDERS = 5
 NONVEG_QUESTION = (
     "Your profile is set to {diet}. Allow non-veg food for this chat only? "
     "Your allergies still apply and your profile stays as it is. Reply yes to allow it."
@@ -107,12 +110,19 @@ PROMPT = """You are Twiggy Genie. You help one user order food.
   asks them to confirm. Never ask for that confirmation yourself, and never say an
   order was placed or cancelled.
 - When the user wants to cancel an order, call ask_to_cancel_order with its id.
-- Use remember_preference for lasting tastes such as spice level, never for passwords or keys."""
+- "My usual" is the "usual order" given below. Add each of its dishes with its
+  dish_id and quantity and mode "set"; the usual checks still apply. If there is
+  none, say there are no past orders to go by and ask what they would like.
+- Use remember_preference only for a lasting taste the user states about
+  themselves, such as "I do not like oily food", never for a wish about this order,
+  such as "something spicy today", and never for passwords or keys. Remembered
+  preferences are listed newest first: if two clash, follow the newer one."""
 
 
 @tool
 def remember_preference(preference: str) -> str:
-    """Remember a lasting food preference of this user, such as 'likes it less spicy'."""
+    """Remember a taste this user says is lasting, such as 'likes it less spicy'.
+    Not a wish about the current order."""
     return preference
 
 
@@ -212,6 +222,7 @@ async def load_context(state: State, runtime: Runtime[RunContext]) -> State:
     remembered = await runtime.store.asearch(
         ("preferences", context.user_id), limit=MAX_PREFERENCES
     )
+    remembered = sorted(remembered, key=lambda item: item.updated_at, reverse=True)
     *earlier, new_message = state["messages"]
     profile, limits = context.profile, state.get("limits", {})
     asked = state.get("asked", {})
@@ -243,13 +254,15 @@ async def load_context(state: State, runtime: Runtime[RunContext]) -> State:
     close_pending = state.get("close_pending", False)
     if close_pending:
         close_pending = not await ordering.close_question(context)
-    ok, history = await context.call_web("GET", "/api/orders?limit=5", None)
+    ok, history = await context.call_web("GET", f"/api/orders?limit={ORDER_HISTORY}", None)
+    past = history.get("orders", []) if ok else []
     recent = [
         {"order_id": o["id"], "total": o["total"], "status": o["status"]}
-        for o in (history.get("orders", []) if ok else [])
+        for o in past[:RECENT_ORDERS]
     ]
     facts = {
         "recent orders": recent,
+        "usual order": rules.usual_order(past),
         "profile (authoritative)": profile,
         "cart": cart,
         "limits stated in this chat": limits,
