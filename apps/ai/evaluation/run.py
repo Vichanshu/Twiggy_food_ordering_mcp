@@ -78,10 +78,17 @@ def run_genie(args: argparse.Namespace, database_url: str, cases: list[Case], pa
                 for case in cases
                 if case.id not in done
             ]
-            for finished in as_completed(running):
-                if row := finished.result():
-                    save(path, row)
-                    print(f"{row['id']}: {len(row['turns'])} turns, {len(row['orders'])} orders")
+            try:
+                for finished in as_completed(running):
+                    if row := finished.result():
+                        save(path, row)
+                        print(
+                            f"{row['id']}: {len(row['turns'])} turns, {len(row['orders'])} orders"
+                        )
+            except BaseException:
+                # Stopped, such as by Ctrl-C: the cases not yet started must not run.
+                pool.shutdown(cancel_futures=True)
+                raise
     finally:
         if args.workers > 1:
             save(path.with_name("tokens.jsonl"), {"tokens": tokens_since(args.agent_log, offset)})

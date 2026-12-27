@@ -110,7 +110,10 @@ const dishKey = (sortBy: SortBy) => (dish: LoadedDish) =>
 /** Every word of `words` is in `text`, so "butter paneer" finds "Paneer Butter Masala". */
 function contains(text: string, words: string) {
   const lower = text.toLowerCase();
-  return words.toLowerCase().split(/\s+/).every((word) => lower.includes(word));
+  const each = words.toLowerCase().split(/\s+/).filter(Boolean);
+  // Only spaces: matched as typed, not treated as a search for everything.
+  if (each.length === 0) return lower.includes(words);
+  return each.every((word) => lower.includes(word));
 }
 
 export async function searchRestaurants(profile: Profile, query: z.output<typeof searchQuery>) {

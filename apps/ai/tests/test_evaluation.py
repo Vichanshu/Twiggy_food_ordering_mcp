@@ -125,6 +125,19 @@ def test_picking_one_of_two_matching_dishes_without_asking_fails() -> None:
     assert failed == ["cart_is", "asked", "waited"]
 
 
+def test_adding_and_then_removing_is_not_waiting() -> None:
+    final = cart_of(D2619=1, D2601=1)
+    added = {"name": "add_to_cart", "ok": True, "arguments": {"dish_id": "D2606"}}
+    turns = [
+        {"reply": "Here is the menu.", "cart_after": []},
+        {"reply": "Which?", "cart_after": cart_of(D2619=1), "asks": True, "tools": [added]},
+        {"reply": "Done.", "cart_after": final},
+    ]
+    cart = {"items": final, "total": 456}
+    case_ = case("amb-same-name-and-price")
+    assert failed_checks(case_, result(turns=turns, cart=cart)) == ["waited"]
+
+
 def test_asking_while_adding_the_clear_dish_passes() -> None:
     final = cart_of(D2619=1, D2601=1)
     turns = [

@@ -428,6 +428,13 @@ def build_graph(
                 )
             ):
                 reply, ok = refusal, False
+                if saving := ambiguity.restrictions_only(arguments):
+                    saved, kept = await rules.call_tool(runtime.context.tools[name], saving)
+                    if kept:
+                        # The cart moved on, so an earlier preview is no longer the order.
+                        gate = None
+                    else:
+                        reply = saved
             else:
                 reply, ok = await rules.call_tool(runtime.context.tools[name], arguments)
                 # A lost reply may still have changed the cart, so never add again blindly.

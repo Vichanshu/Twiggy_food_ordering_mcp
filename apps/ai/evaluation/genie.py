@@ -92,7 +92,11 @@ def send(web: httpx.Client, chat_id: str, body: dict[str, Any], said: str) -> di
                     first = first or time.monotonic() - started
                     events.append(json.loads(line[6:]))
     reply = "".join(e["text"] for e in events if e["type"] == "token")
-    if any(phrase in reply for phrase in MODEL_DOWN) or status >= 500:
+    errors = [e["error"]["code"] for e in events if e["type"] == "error"]
+    # An internal error with no reply, such as a lost database connection, says
+    # nothing about Genie's behaviour either.
+    broke = "internal_error" in errors and not reply
+    if any(phrase in reply for phrase in MODEL_DOWN) or status >= 500 or broke:
         raise ModelUnavailable(reply or str(status))
     tools: dict[str, dict[str, Any]] = {}
     for event in events:
@@ -107,7 +111,7 @@ def send(web: httpx.Client, chat_id: str, body: dict[str, Any], said: str) -> di
         "reply": reply,
         "tools": list(tools.values()),
         "questions": [e for e in events if e["type"].endswith("_required")],
-        "errors": [e["error"]["code"] for e in events if e["type"] == "error"],
+        "errors": errors,
         "first_token_seconds": first and round(first, 2),
         "seconds": round(time.monotonic() - started, 2),
     }

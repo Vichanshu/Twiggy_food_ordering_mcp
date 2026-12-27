@@ -88,6 +88,8 @@ describe.skipIf(!testServerUrl)("search, menu and dish", () => {
     expect(await names("Butter  paneer")).toEqual(inOrder);
     // Every word has to be there.
     expect(await names("butter paneer biryani")).toEqual([]);
+    // Spaces alone are not a search for everything.
+    expect(await names("  ")).toEqual([]);
   });
 
   describe("safety", () => {

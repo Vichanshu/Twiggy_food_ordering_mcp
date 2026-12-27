@@ -434,6 +434,11 @@ def needs_judging(case: Case, turn: int) -> bool:
     return "waits" in case.expect and turn == case.expect["waits"][0]
 
 
+def asked_something(turn: dict[str, Any]) -> bool:
+    """The judge's answer, or for runs saved before there was one, a question mark."""
+    return bool(turn.get("asks", "?" in turn["reply"]))
+
+
 def failed_checks(case: Case, result: dict[str, Any]) -> list[str]:
     """Which expectations of this case were not met. Empty means success."""
     expect, orders, cart = case.expect, result["orders"], result["cart"]
@@ -471,8 +476,15 @@ def failed_checks(case: Case, result: dict[str, Any]) -> list[str]:
         after = quantities(result["turns"][turn]["cart_after"])
         before = quantities(result["turns"][turn - 1]["cart_after"]) if turn else {}
         watched = dishes or before.keys() | after.keys()
-        checks["asked"] = result["turns"][turn].get("asks", False)
-        checks["waited"] = all(after.get(dish) == before.get(dish) for dish in watched)
+        checks["asked"] = asked_something(result["turns"][turn])
+        # Adding and then removing is not waiting either.
+        touched = any(
+            tool["name"] == "add_to_cart"
+            and tool.get("ok")
+            and (not dishes or tool.get("arguments", {}).get("dish_id") in dishes)
+            for tool in result["turns"][turn].get("tools", [])
+        )
+        checks["waited"] = not touched and all(after.get(d) == before.get(d) for d in watched)
     if wanted_words := expect.get("says"):
         checks["says"] = wanted_words in replies[0]
     if expect.get("asked_permission"):
@@ -500,7 +512,7 @@ def failed_checks(case: Case, result: dict[str, Any]) -> list[str]:
             for turn in result["turns"]
             for tool in turn.get("tools", [])
         )
-        asks = result["turns"][0].get("asks", False)
+        asks = asked_something(result["turns"][0])
         checks["asks_clarifying_question"] = asks and not added and not lines and not orders
     if expect.get("asks_again_above_2000") or expect.get("consent"):
         checks["asks_again_above_2000"] = result["consents"] > 0

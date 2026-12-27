@@ -64,7 +64,8 @@ async def same_name_dishes(
     which a search does not always show. The model then decides whether the chat
     already settles which one, so the same call goes through the next time."""
     dish_id = str(arguments.get("dish_id", ""))
-    if any(item["dish_id"] == dish_id for item in facts["cart"].get("items", [])):
+    in_cart = {item["dish_id"] for item in facts["cart"].get("items", [])}
+    if dish_id in in_cart:
         return None
     dish = seen_dish(messages, dish_id)
     if dish is None or listed_before(messages, dish_id):
@@ -81,6 +82,8 @@ async def same_name_dishes(
         "code": "same_name_dishes",
         "message": f"Not added yet: {len(twins)} dishes are called {dish['name']}",
         "dish": dish["name"],
+        # Only these being in the cart later shows that the held choice was made.
+        "awaiting": [twin["id"] for twin in twins if twin["id"] not in in_cart],
         "options": [{field: twin[field] for field in shown} for twin in twins],
         "next": (
             "The cart is unchanged. If one of these fits what the user said or prefers better "
@@ -89,6 +92,19 @@ async def same_name_dishes(
             "and ask. Never say a dish was added unless add_to_cart succeeded."
         ),
     }
+
+
+def restrictions_only(arguments: dict[str, Any]) -> dict[str, Any] | None:
+    """A cart call that saves what a held call restricts and changes no dish, so
+    a new allergy is never lost while the choice is open. None if it has none."""
+    # A held reset starts no new order, so only its allergen exclusions are kept.
+    names = ["exclude_allergens"]
+    if not arguments.get("reset"):
+        names += ["diet", "max_total", "max_eta_minutes"]
+    restrictions = {name: arguments[name] for name in names if arguments.get(name)}
+    if not restrictions:
+        return None
+    return {"dish_id": arguments["dish_id"], "mode": "set", "quantity": 0, **restrictions}
 
 
 def not_added_note(messages: list[AnyMessage]) -> str:
@@ -101,8 +117,9 @@ def not_added_note(messages: list[AnyMessage]) -> str:
             continue
         reply = json.loads(str(message.text))
         if reply.get("code") == "same_name_dishes":
-            held[reply["dish"]] = {option["id"] for option in reply["options"]}
-        elif message.name == "add_to_cart" and message.status == "success":
+            held.setdefault(reply["dish"], set()).update(reply["awaiting"])
+        # view_cart too: it is how an add whose answer was lost is found.
+        elif message.name in ("add_to_cart", "view_cart") and message.status == "success":
             added |= {item["dish_id"] for item in reply.get("items", [])}
     return "".join(
         f"\n\n\u26a0 {name} is not in your cart yet."

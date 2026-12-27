@@ -76,7 +76,7 @@ def build(
     first = [t["first_token_seconds"] for t in turns if t["first_token_seconds"]]
     lines.append(timing("Time to the first event", first))
     lines.append(f"| Model tokens | {tokens_in:,} in, {tokens_out:,} out |")
-    if prices and tokens_in:
+    if prices and tokens_in and ran:
         cost = (tokens_in * prices[0] + tokens_out * prices[1]) / 1_000_000
         lines.append(
             f"| Cost at list price | ${cost:.3f} in all, ${cost / len(ran):.4f} per case "

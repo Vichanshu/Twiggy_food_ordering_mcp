@@ -346,7 +346,7 @@ message broker is needed. It behaves the same on Vercel and on one server.
 - A missing quantity, or "some", is one serving. "Any one" and "you pick" let Genie choose.
 - A new dish that shares its name with another on the same menu is held back once, and the model
   is shown all of them. It then adds or asks. If a held dish is never added, code says so in the
-  reply.
+  reply. A held call still saves what it restricts, so a new allergy is never lost.
 - Code refuses one message changing several cart lines unless it says all or names each.
 - Both live in Genie, so the public MCP contract is unchanged.
 

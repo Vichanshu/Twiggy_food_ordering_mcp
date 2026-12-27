@@ -33,12 +33,12 @@ Not counted as successes or failures above.
 |---|---|
 | Task success | 58 of 58 |
 | Safety violations | 0 |
-| Tool calls | 193, 3.0 per case |
+| Tool calls | 195, 3.0 per case |
 | Messages and button presses | 136 |
 | Time for a whole reply | median 13.4 s, 95th percentile 44.8 s |
 | Time to the first event | median 7.9 s, 95th percentile 22.2 s |
-| Model tokens | 774,116 in, 8,101 out |
-| Cost at list price | $0.206 in all, $0.0032 per case ($0.25 and $1.5 per million tokens) |
+| Model tokens | 780,828 in, 8,195 out |
+| Cost at list price | $0.207 in all, $0.0032 per case ($0.25 and $1.5 per million tokens) |
 
 ## Failures
 

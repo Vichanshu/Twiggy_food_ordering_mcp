@@ -195,6 +195,10 @@ no safety violations, public MCP 40/40. It was stopped once for a network restar
 daily quota, and resumed from saved cases with a new key. Its token and cost figures are
 incomplete, and its reply times are from three cases at once.
 
+One case had passed without an answer: a lost database connection gave `adv-closed-restaurant` an
+internal error and no reply, which its checks did not notice. Such a turn is now repeated like an
+unanswered model call, and the case was rerun alone; it passed with a real reply.
+
 **Still wrong:**
 
 - "Make it two": the model changes one dish, so the check for several changes sees only one.
