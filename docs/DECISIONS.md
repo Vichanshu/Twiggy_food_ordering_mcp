@@ -457,7 +457,10 @@ order path relies on.
   evaluator are unchanged, and there is no migration or new dependency.
 - Dish words per meal and weather are a small table in code; the dishes, prices and delivery
   times come from the database.
-- Open-Meteo, free for non-commercial use, with attribution (CC BY 4.0) beside the suggestions.
+- Open-Meteo, free for non-commercial use. It is credited in the README only: the owner removed
+  the line beside the suggestions, although its licence (CC BY 4.0) asks for credit where the data
+  is shown.
+- The suggestions appear when asked for, with a button, not by themselves.
 - A tap sends an ordinary message that names the price and time, which tells apart two dishes of
   the same name.
 

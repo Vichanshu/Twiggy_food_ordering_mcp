@@ -108,7 +108,7 @@ is closed: the live checks ran (see PROGRESS) and some MCP requests there still 
 Issues 20 and 26 (D36) are closed. Issue 21 (Hinglish and voice, D37) is on
 `main`, as are hands-free voice mode (D38) and group ordering (issue 22, D39;
 migration `20261227144657_group_orders` is applied in production). Suggestions by
-time and weather (issue 25, D40) are on `feat/25-suggestions`. Production needs `SARVAM_API_KEY`
+time and weather (issue 25, D40) are merged (pull request 58). Production needs `SARVAM_API_KEY`
 on the AI service.
 
 Everything stays on Vercel; the planned AWS move was dropped (D35).
