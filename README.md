@@ -25,6 +25,27 @@ Connect any MCP client to the endpoint above with the header
 `Authorization: Bearer YOUR_TOKEN` (see [Use the MCP server](#use-the-mcp-server)).
 Or sign up on the web app and chat with Genie.
 
+## Test access
+
+- **Web app:** open the link above and create an account with any email address and
+  a password of at least 8 characters. No verification is needed.
+- **MCP or API:** the command above returns a token for a new test user. No account
+  or key is needed.
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| Eight MCP tools, with per-user tokens | Done |
+| Diet, allergy and budget rules enforced by the API | Done |
+| Preview, consent above ₹2,000, confirmation, tracking, cancelling | Done |
+| Genie chat: questions when unclear, preference memory, usual order | Done |
+| Web app: sign-up, profile, chat, live cart, order history | Done |
+| Hinglish and hands-free voice mode | Done; see Limitations for voice |
+| Group ordering through a shared link | Done; two users tried locally |
+| Suggestions by time of day and weather | Done |
+| Payments, real restaurants and delivery | Not built: simulated from the dataset |
+
 ## What it does
 
 - Search, menu, cart, preview, place, track and cancel, as eight MCP tools.
@@ -42,7 +63,7 @@ Or sign up on the web app and chat with Genie.
 - Genie understands Hinglish. In voice mode you talk and it answers aloud, up to
   placing the order with a spoken yes.
 
-How it works, and why, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A
+How it works, and why, is in [ARCHITECTURE.md](ARCHITECTURE.md). A
 walkthrough to show it is in [docs/DEMO.md](docs/DEMO.md).
 
 ## Layout
@@ -53,7 +74,7 @@ walkthrough to show it is in [docs/DEMO.md](docs/DEMO.md).
 | `apps/ai` | Python: LangGraph agent and MCP server |
 | `data/` | Supplied dataset |
 | `contracts/` | Example responses shared by both apps' tests |
-| `docs/` | Architecture, API, database, evaluation, demo, decisions |
+| `docs/` | API, database, evaluation, demo, decisions |
 
 ## Run it locally
 
@@ -221,6 +242,21 @@ same cases then ordered Gulab Jamun, or said there is none and added nothing.
 - Voice: each recording (at most 30 seconds) is sent to Sarvam and not stored by
   Twiggy. Genie's reply takes some seconds, it cannot be interrupted by talking
   over it, and a noisy room can stop it from noticing a pause. Order summaries and fixed messages stay in English.
+
+## AI usage log
+
+An AI coding assistant was used throughout. It wrote much of the code, tests and
+documentation. I set the requirements, reviewed and approved the plans, merged the
+pull requests and tried the deployed app.
+
+| Stage | How AI helped | How it was checked |
+|---|---|---|
+| Planning | Proposed the design and broke the brief into issues | Plans approved before work started |
+| Building | Wrote code and tests for each issue | Automated tests and pull request review, including CodeRabbit |
+| Debugging | Traced failures, such as stalled MCP connections and deployment errors | Reproduced, then tested the fix |
+| Evaluation | Wrote the evaluation runner and analysed failures | Results are saved under `evals/` |
+
+The app itself uses AI too: Gemini models run Genie and Sarvam transcribes speech.
 
 ## Changing Python dependencies
 
