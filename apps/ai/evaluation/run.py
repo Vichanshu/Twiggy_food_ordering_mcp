@@ -27,7 +27,7 @@ from evaluation.cases import Case, all_cases, intent_cases
 
 RESULTS = Path(__file__).parent / "results"
 ATTEMPTS = 4
-TOKENS = re.compile(r"genie: tokens input=(\d+) output=(\d+)")
+TOKENS = re.compile(r"tokens input=(\d+) output=(\d+)")
 
 
 def saved(path: Path) -> dict[str, dict[str, Any]]:

@@ -9,12 +9,23 @@ chat and the token arrive in RunContext, which is never saved.
 import asyncio
 import json
 import logging
+import time
 import uuid
+from collections.abc import Sequence
 from typing import Any, Literal
 
 import httpx
 import httpx2
-from langchain_core.exceptions import ModelAPIError, ModelRateLimitError
+from langchain_core.exceptions import (
+    ModelAPIError,
+    ModelAuthenticationError,
+    ModelConnectionError,
+    ModelInvalidRequestError,
+    ModelNotFoundError,
+    ModelPermissionDeniedError,
+    ModelRateLimitError,
+    ModelTimeoutError,
+)
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import (
     AIMessage,
@@ -47,7 +58,16 @@ RETRY_DELAYS = (2, 4, 8)
 # A call that timed out or met a server error is asked again only this often.
 FAILURE_RETRIES = 2
 # Google's client raises httpx2 timeouts; other model clients raise httpx ones.
-MODEL_FAILURES = (httpx.TimeoutException, httpx2.TimeoutException, ModelAPIError)
+MODEL_FAILURES = (
+    httpx.TimeoutException,
+    httpx2.TimeoutException,
+    ModelAPIError,
+    ModelConnectionError,
+    ModelTimeoutError,
+    ModelNotFoundError,
+)
+# The model is fine but this key is not, so only another key can help.
+KEY_REFUSED = (ModelAuthenticationError, ModelPermissionDeniedError, ModelInvalidRequestError)
 MAX_PREFERENCES = 20
 # Past orders read to find the usual one, and how many of them the model sees.
 ORDER_HISTORY = 20
@@ -298,15 +318,55 @@ async def stream_reply(
     return reply
 
 
+async def ask_in_turn(
+    groups: list[list[Any]], messages: list[AnyMessage], shown: list[str], live: bool
+) -> AIMessage:
+    """Ask with each key of the model in turn, then with the backup model. Another
+    key helps with a used-up quota or a bad key; a model that is down does not."""
+    errors: list[Exception] = []
+    for number, group in enumerate(groups, 1):
+        for position, model in enumerate(group, 1):
+            started = time.monotonic()
+            try:
+                reply = await stream_reply(model, messages, shown, live)
+                used = reply.usage_metadata
+                # The evaluation counts these to work out what a chat costs.
+                logger.info(
+                    "genie: model %s key %s seconds=%.2f tokens input=%s output=%s",
+                    number,
+                    position,
+                    time.monotonic() - started,
+                    used["input_tokens"] if used else 0,
+                    used["output_tokens"] if used else 0,
+                )
+                return reply
+            except (ModelRateLimitError, *KEY_REFUSED, *MODEL_FAILURES) as error:
+                if shown:
+                    raise
+                errors.append(error)
+                # Numbers only: a key must never reach the log.
+                logger.warning(
+                    "genie: model %s key %s seconds=%.2f failed (%s)",
+                    number,
+                    position,
+                    time.monotonic() - started,
+                    type(error).__name__,
+                )
+                if isinstance(error, MODEL_FAILURES):
+                    break
+    # A quota passes with time, so it decides whether waiting is worth it.
+    raise next((e for e in errors if isinstance(e, ModelRateLimitError)), errors[-1])
+
+
 async def ask_model(
-    model: Any, messages: list[AnyMessage], shown: list[str], live: bool
+    groups: list[list[Any]], messages: list[AnyMessage], shown: list[str], live: bool
 ) -> AIMessage:
     """Asking again is safe, as a model call changes nothing, but only while the
     user has seen none of the reply."""
     failures = 0
     for delay in RETRY_DELAYS:
         try:
-            return await stream_reply(model, messages, shown, live)
+            return await ask_in_turn(groups, messages, shown, live)
         except ModelRateLimitError:
             if shown:
                 raise
@@ -317,38 +377,40 @@ async def ask_model(
                 raise
             logger.warning("genie: model failed (%s), asking again", type(error).__name__)
         await asyncio.sleep(delay)
-    return await stream_reply(model, messages, shown, live)
+    return await ask_in_turn(groups, messages, shown, live)
 
 
 def build_graph(
-    model: BaseChatModel, checkpointer: BaseCheckpointSaver[Any], store: BaseStore
+    model: BaseChatModel,
+    checkpointer: BaseCheckpointSaver[Any],
+    store: BaseStore,
+    spare_keys: Sequence[BaseChatModel] = (),
+    backups: Sequence[BaseChatModel] = (),
 ) -> CompiledStateGraph[State, RunContext, State, State]:
     async def agent(state: State, runtime: Runtime[RunContext]) -> State:
         schemas = [rules.schema_for_model(runtime.context.tools[n]) for n in rules.MODEL_TOOLS]
         asking = [ask_to_allow_nonveg, ask_to_allow_allergens, ask_to_cancel_order]
-        bound = model.bind_tools([*schemas, remember_preference, *asking])
+        offered: list[Any] = [*schemas, remember_preference, *asking]
+        groups = [
+            [each.bind_tools(offered) for each in group]
+            for group in ([model, *spare_keys], backups)
+        ]
         # The text of this reply that is already on the user's screen.
         shown: list[str] = []
         failed = ""
         # With allergens allowed, text waits so it never shows without its label.
         live = not runtime.context.allowed_allergens
         try:
-            reply = await ask_model(bound, messages_for_model(state), shown, live)
+            reply = await ask_model(groups, messages_for_model(state), shown, live)
         except ModelRateLimitError:
             failed = (
                 "I'm getting too many requests right now. Nothing was ordered. "
                 "Please try again in a minute."
             )
-        except MODEL_FAILURES:
+        except (*KEY_REFUSED, *MODEL_FAILURES):
             failed = (
                 "I couldn't get an answer just now. Nothing was ordered. "
                 "Please check your cart and try again."
-            )
-        if not failed and reply.usage_metadata:
-            # Counted by the evaluation to work out what a chat costs.
-            used = reply.usage_metadata
-            logger.info(
-                "genie: tokens input=%s output=%s", used["input_tokens"], used["output_tokens"]
             )
         iterations = state.get("iterations", 0) + 1
         if not failed and reply.tool_calls and iterations >= MAX_MODEL_TURNS:

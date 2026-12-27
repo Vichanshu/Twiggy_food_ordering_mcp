@@ -13,7 +13,15 @@ class Settings(BaseSettings):
     internal_service_key: SecretStr = SecretStr("")
     # The Genie model. GENIE_MODEL changes it without a code change.
     google_api_key: SecretStr = SecretStr("")
+    # Spare keys, used in this order when the one before is out of quota. The free
+    # quota is per Google project, so a spare from the same project does not help.
+    google_api_key_2: SecretStr = SecretStr("")
+    google_api_key_3: SecretStr = SecretStr("")
+    google_api_key_4: SecretStr = SecretStr("")
+    google_api_key_5: SecretStr = SecretStr("")
     genie_model: str = "gemini-3.1-flash-lite"
+    # Tried when the model above cannot answer with any key. Empty turns it off.
+    genie_backup_model: str = "gemini-3.5-flash-lite"
     # Optional tracing of the agent's steps in LangSmith, for debugging. Traces
     # hold the chat, the profile and the cart, so it is off unless turned on.
     langsmith_tracing: bool = False
@@ -26,6 +34,16 @@ class Settings(BaseSettings):
     # Host and Origin headers the MCP server accepts. In .env, write these as JSON lists.
     mcp_allowed_hosts: list[str] = ["localhost:*", "127.0.0.1:*"]
     mcp_allowed_origins: list[str] = ["http://localhost:*", "http://127.0.0.1:*"]
+
+    def google_api_keys(self) -> list[str]:
+        keys = (
+            self.google_api_key,
+            self.google_api_key_2,
+            self.google_api_key_3,
+            self.google_api_key_4,
+            self.google_api_key_5,
+        )
+        return [value for key in keys if (value := key.get_secret_value())]
 
 
 @lru_cache

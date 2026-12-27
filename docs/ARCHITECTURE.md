@@ -202,7 +202,13 @@ answer is refused if it arrived before the question opened, or names another one
   message from the user.
 - At most 8 model turns per message. A busy model is retried after 2, 4 and 8
   seconds. A call that times out (20 s) or meets a server error is asked twice
-  more. Tool calls are never retried.
+  more. Within each try, a used-up or refused key passes to the next one
+  (`GOOGLE_API_KEY`, then `_2` to `_5`), and after them the backup model. A model
+  that is down goes straight to the backup (D36).
+- A read (search, menu, cart, tracking) that gets no answer is tried once more. A
+  change to the cart or an order never is.
+- Each model call and tool call is one log line with the request id, chat id, time
+  and tokens or outcome, without text, arguments or keys.
 - A Postgres advisory lock allows one reply at a time per chat, on any instance.
 
 A model call that fails is asked again only while the user has seen none of the
@@ -236,7 +242,8 @@ DIRECT_URL='<production direct string>' python -m app.agent.memory
 ```
 
 The deployed Python service needs `DIRECT_URL`, `INTERNAL_SERVICE_KEY` and
-`GOOGLE_API_KEY` as well. `GENIE_MODEL` is optional.
+`GOOGLE_API_KEY` as well. `GENIE_MODEL`, `GENIE_BACKUP_MODEL` and the spare keys
+`GOOGLE_API_KEY_2` to `_5` are optional.
 
 To debug the graph, set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` in
 `apps/ai/.env`. Each message then appears in LangSmith as a trace of its nodes,
