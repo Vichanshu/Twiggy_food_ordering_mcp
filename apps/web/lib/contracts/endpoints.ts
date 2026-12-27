@@ -2,12 +2,13 @@ import { z } from "zod";
 import * as auth from "./auth";
 import * as catalog from "./catalog";
 import * as chat from "./chat";
+import * as group from "./group";
 import * as voice from "./voice";
 import type { ErrorCode } from "./common";
 import * as orders from "./orders";
 
 export type Endpoint = {
-  method: "get" | "post" | "patch";
+  method: "get" | "post" | "patch" | "delete";
   path: string;
   summary: string;
   // none: public. session: browser cookie. user: cookie or bearer token.
@@ -393,6 +394,110 @@ export const endpoints: Endpoint[] = [
     response: voice.voiceResponse,
     mock: "voice",
     errors: [INPUT, AUTH, "forbidden", "rate_limited"],
+  },
+  {
+    method: "get",
+    path: "/api/group",
+    summary: "The caller's own open group order, if any",
+    auth: "session",
+    status: 200,
+    response: group.currentGroupResponse,
+    mock: "group-current",
+    errors: ["unauthorized"],
+  },
+  {
+    method: "post",
+    path: "/api/group",
+    summary: "Move the cart into a new group order and get its invitation",
+    auth: "session",
+    status: 201,
+    response: group.groupLinkResponse,
+    mock: "group-link",
+    errors: ["unauthorized", "forbidden", "cart_empty", "diet_conflict", "allergen_conflict", "restaurant_closed", "different_city", "rate_limited"],
+  },
+  {
+    method: "post",
+    path: "/api/group/join",
+    summary: "Join a group order with its invitation",
+    auth: "session",
+    status: 200,
+    body: group.joinBody,
+    response: group.joinResponse,
+    mock: "group-join",
+    errors: ["unauthorized", "validation_error", "forbidden", "not_found", "rate_limited"],
+  },
+  {
+    method: "get",
+    path: "/api/group/{id}",
+    summary: "The group order: who added what",
+    auth: "session",
+    status: 200,
+    response: group.groupView,
+    mock: "group",
+    errors: ["unauthorized", "not_found"],
+  },
+  {
+    method: "delete",
+    path: "/api/group/{id}",
+    summary: "End the group order",
+    auth: "session",
+    status: 200,
+    response: group.groupView,
+    mock: "group",
+    errors: ["unauthorized", "forbidden", "not_found"],
+  },
+  {
+    method: "post",
+    path: "/api/group/{id}/link",
+    summary: "Replace the invitation",
+    auth: "session",
+    status: 200,
+    response: group.groupLinkResponse,
+    mock: "group-link",
+    errors: ["unauthorized", "forbidden", "not_found"],
+  },
+  {
+    method: "get",
+    path: "/api/group/{id}/menu",
+    summary: "The restaurant's dishes the caller may eat",
+    auth: "session",
+    status: 200,
+    response: group.groupMenuResponse,
+    mock: "group-menu",
+    errors: ["unauthorized", "forbidden", "not_found"],
+  },
+  {
+    method: "post",
+    path: "/api/group/{id}/items",
+    summary: "Set the quantity of one dish",
+    auth: "session",
+    status: 200,
+    body: group.groupItemBody,
+    response: group.groupView,
+    mock: "group",
+    errors: ["unauthorized", "validation_error", "forbidden", "not_found", "diet_conflict", "allergen_conflict", "restaurant_closed", "different_city", "different_restaurant", "budget_exceeded"],
+  },
+  {
+    method: "post",
+    path: "/api/group/{id}/preview",
+    summary: "Check the whole group order and get a confirmation",
+    auth: "session",
+    status: 200,
+    body: group.groupPreviewBody,
+    response: group.groupPreviewResponse,
+    mock: "group-preview",
+    errors: ["unauthorized", "validation_error", "forbidden", "not_found", "cart_empty", "cart_changed", "total_changed", "diet_conflict", "allergen_conflict", "restaurant_closed", "different_city", "budget_exceeded"],
+  },
+  {
+    method: "post",
+    path: "/api/group/{id}/place",
+    summary: "Place the previewed group order",
+    auth: "session",
+    status: 201,
+    body: group.groupPlaceBody,
+    response: orders.orderResponse,
+    mock: "order",
+    errors: ["unauthorized", "validation_error", "forbidden", "not_found", "confirmation_invalid", "confirmation_expired", "confirmation_used", "cart_changed", "cart_empty", "diet_conflict", "allergen_conflict", "restaurant_closed", "different_city", "budget_exceeded"],
   },
   {
     method: "post",

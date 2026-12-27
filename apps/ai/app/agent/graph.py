@@ -277,7 +277,10 @@ async def load_context(state: State, runtime: Runtime[RunContext]) -> State:
     close_pending = state.get("close_pending", False)
     if close_pending:
         close_pending = not await ordering.close_question(context)
-    ok, history = await context.call_web("GET", f"/api/orders?limit={ORDER_HISTORY}", None)
+    # Group orders hold other people's choices, so they are not this user's habits.
+    ok, history = await context.call_web(
+        "GET", f"/api/orders?limit={ORDER_HISTORY}&personal_only=true", None
+    )
     past = history.get("orders", []) if ok else []
     recent = [
         {"order_id": o["id"], "total": o["total"], "status": o["status"]}

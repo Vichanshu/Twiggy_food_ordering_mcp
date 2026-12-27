@@ -146,7 +146,11 @@ export const orderResponse = z.strictObject({
   timeline: z.array(z.strictObject({ status: orderStatus, at: timestamp })),
 });
 
-export const orderPageQuery = z.strictObject(pageQuery);
+export const orderPageQuery = z.strictObject({
+  ...pageQuery,
+  // Leaves out group orders, which hold other people's choices.
+  personal_only: z.literal("true").optional(),
+});
 
 export const orderListResponse = z.strictObject({
   orders: z.array(orderResponse),

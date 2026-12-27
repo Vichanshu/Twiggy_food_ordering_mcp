@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ProfileFields } from "@/components/profile-fields";
 import { api, message } from "@/lib/client";
+import { INVITE_KEY } from "@/lib/invite";
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
@@ -21,7 +22,8 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     try {
       const body = signup ? { ...fields, allergens: form.getAll("allergens") } : fields;
       await api(`/api/auth/${mode}`, "POST", body);
-      router.push("/");
+      // Someone who followed an invitation goes back to it.
+      router.push(sessionStorage.getItem(INVITE_KEY) ? "/group" : "/");
     } catch (error) {
       setProblem(message(error));
       setBusy(false);

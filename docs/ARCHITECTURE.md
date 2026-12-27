@@ -215,6 +215,22 @@ A model call that fails is asked again only while the user has seen none of the
 reply. The chat lock is released even if the browser leaves mid-reply. A chat with
 allergens allowed is not streamed, so no dish appears before its label.
 
+## Group orders
+
+A group order (D39) lives in its own tables (`group_orders`, `group_members`,
+`group_items`), so personal carts, MCP and Genie work as before. Sharing moves the
+owner's cart into the group. `lib/group.ts` holds the rules:
+
+- Each dish is checked against the person who added it, when added and again at
+  preview and placement. The city and address are the owner's.
+- Every change locks the group row. Placing also locks each member's profile.
+- A confirmation records the group version and every member's profile version,
+  so any change refuses it. It carries a `group_id`, which the personal and MCP
+  order paths refuse.
+- Invitations are random tokens, stored hashed, in the part of the link after
+  `#`. They end with the group (two hours), and the owner can replace them.
+- The endpoints take a browser session only.
+
 ## Screens
 
 `apps/web` has `/signup`, `/login`, `/profile` (with MCP tokens) and one chat on

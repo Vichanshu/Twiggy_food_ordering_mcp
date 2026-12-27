@@ -1,0 +1,9 @@
+{
+  "status": "ready",
+  "confirmation_id": "conf_01",
+  "expires_at": "2026-12-28T19:05:00+05:30",
+  "total": 440,
+  "eta_minutes": 32,
+  "address": null,
+  "warnings": []
+}

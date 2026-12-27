@@ -10,6 +10,7 @@ import {
   type Cart,
   CART_CONTENTS,
   cartProblem,
+  clearCart,
   eaterFor,
   restrictionsAfter,
   restrictionsChanged,
@@ -55,7 +56,7 @@ const linesOf = (cart: Cart) =>
     line_total: quantity * dish.price,
   }));
 
-const ORDER_CONTENTS = {
+export const ORDER_CONTENTS = {
   restaurant: { select: { id: true, name: true } },
   items: { orderBy: { dish_id: "asc" } },
 } satisfies Prisma.OrderInclude;
@@ -63,7 +64,7 @@ const ORDER_CONTENTS = {
 type StoredOrder = Prisma.OrderGetPayload<{ include: typeof ORDER_CONTENTS }>;
 
 /** An order as every endpoint returns it, with its status at `now`. */
-function orderView(order: StoredOrder, now: Date) {
+export function orderView(order: StoredOrder, now: Date) {
   const timeline = orderTimeline(order.placed_at, order.cancelled_at, now);
   return {
     id: order.id,
@@ -331,7 +332,10 @@ export async function findOwnConfirmation(tx: Tx, identity: Identity, id: string
       conversation_id: identity.conversationId,
     },
   });
-  if (!confirmation) throw apiError("confirmation_invalid", "No such confirmation");
+  // A group order's confirmation is placed only from the group, never from a personal cart.
+  if (!confirmation || (confirmation.snapshot as { group_id?: string }).group_id) {
+    throw apiError("confirmation_invalid", "No such confirmation");
+  }
 
   // Checked after ownership, so only the owner learns the order id.
   if (confirmation.used_at) {
@@ -451,27 +455,18 @@ export async function placeOrder(identity: Identity, confirmationId: string) {
     });
 
     // The next order starts with an empty, unrestricted cart.
-    await tx.cartItem.deleteMany({ where: { cart_id: cart.id } });
-    await tx.cart.update({
-      where: { id: cart.id },
-      data: {
-        restaurant_id: null,
-        diet: null,
-        excluded_allergens: [],
-        max_total: null,
-        max_eta_minutes: null,
-        version: { increment: 1 },
-      },
-    });
+    await clearCart(tx, cart.id);
     await voidApprovals(tx, userId);
 
     return orderView(order, order.placed_at);
   });
 }
 
-export async function listOrders(userId: string, { page, limit }: z.output<typeof orderPageQuery>) {
+export async function listOrders(userId: string, query: z.output<typeof orderPageQuery>) {
+  const { page, limit, personal_only } = query;
   const db = getDb();
-  const where = { user_id: userId };
+  // Genie learns habits from history, and a group order holds other people's choices.
+  const where = { user_id: userId, ...(personal_only && { group: { is: null } }) };
   const [total, orders] = await Promise.all([
     db.order.count({ where }),
     db.order.findMany({
