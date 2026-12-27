@@ -263,6 +263,22 @@ export async function changeCart(userId: string, change: Change, conversationId?
   return viewCart(userId);
 }
 
+/** An empty, unrestricted cart, ready for the next order. */
+export async function clearCart(tx: Prisma.TransactionClient, cartId: string) {
+  await tx.cartItem.deleteMany({ where: { cart_id: cartId } });
+  await tx.cart.update({
+    where: { id: cartId },
+    data: {
+      restaurant_id: null,
+      diet: null,
+      excluded_allergens: [],
+      max_total: null,
+      max_eta_minutes: null,
+      version: { increment: 1 },
+    },
+  });
+}
+
 export async function viewCart(userId: string) {
   const db = getDb();
   const cart = await db.cart.findUnique({ where: { user_id: userId }, include: CART_CONTENTS });

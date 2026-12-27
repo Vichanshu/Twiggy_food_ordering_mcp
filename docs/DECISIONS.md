@@ -431,3 +431,20 @@ and that reading aloud is a separate toggle.
 
 **Limits:** a misheard word could be taken as yes; the order and total are read out and stay on
 screen, and there is no order without a preview.
+
+## D39. Group orders are separate from personal carts (2026-12-27)
+
+**Decision:** Approved by the owner.
+
+- New tables only; no existing table changes. The personal cart and the eight MCP tools are
+  unchanged.
+- Each person needs an account, and their dishes are checked in code against their own profile.
+- Only the owner previews, agrees above 2000 rupees and places. The order is the owner's.
+- Who added what is kept in `group_items` and in the confirmation.
+- Group orders are left out of the history Genie learns habits from (`personal_only`).
+- At most six people; a group closes after two hours.
+
+**Why:** putting group items in the personal cart would have changed the checks every existing
+order path relies on.
+
+**Limits:** no payment split, and friends use the group page rather than Genie.

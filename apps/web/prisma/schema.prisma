@@ -98,6 +98,8 @@ model User {
   confirmations OrderConfirmation[]
   consents      HighValueConsent[]
   orders        Order[]
+  group_orders  GroupOrder[]
+  group_places  GroupMember[]
 
   @@map("users")
 }
@@ -154,6 +156,7 @@ model Restaurant {
   dishes Dish[]
   carts  Cart[]
   orders Order[]
+  groups GroupOrder[]
 
   @@index([city, cuisine])
   @@map("restaurants")
@@ -174,6 +177,7 @@ model Dish {
   restaurant  Restaurant  @relation(fields: [restaurant_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   cart_items  CartItem[]
   order_items OrderItem[]
+  group_items GroupItem[]
 
   // Lets cart and order items require a dish of their own restaurant.
   @@unique([id, restaurant_id])
@@ -343,6 +347,7 @@ model Order {
   restaurant   Restaurant        @relation(fields: [restaurant_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
   confirmation OrderConfirmation @relation(fields: [confirmation_id, user_id], references: [id, user_id], onDelete: Restrict, onUpdate: Restrict)
   items        OrderItem[]
+  group        GroupOrder?
 
   @@unique([id, restaurant_id])
   @@index([user_id, placed_at])
@@ -365,4 +370,67 @@ model OrderItem {
 
   @@id([order_id, dish_id])
   @@map("order_items")
+}
+
+// Group orders: kept apart from the personal carts that MCP and Genie use.
+
+model GroupOrder {
+  id               String     @id @default(cuid())
+  owner_id         String
+  restaurant_id    String
+  // Only the hash of the invitation is kept.
+  token_hash       String     @unique
+  expires_at       DateTime   @db.Timestamptz(3)
+  // Set when the owner orders or ends it.
+  closed_at        DateTime?  @db.Timestamptz(3)
+  order_id         String?    @unique
+  // Goes up with every change, so an old confirmation cannot match.
+  version          Int        @default(0)
+  // Limits the owner had stated for the order as a whole.
+  max_total        Int?
+  max_eta_minutes  Int?
+  created_at       DateTime   @default(now()) @db.Timestamptz(3)
+
+  owner      User          @relation(fields: [owner_id], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  restaurant Restaurant    @relation(fields: [restaurant_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  order      Order?        @relation(fields: [order_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  members    GroupMember[]
+  items      GroupItem[]
+
+  @@unique([id, restaurant_id])
+  @@index([owner_id])
+  @@map("group_orders")
+}
+
+model GroupMember {
+  group_id           String
+  user_id            String
+  // Restrictions for this order only, on top of the member's profile.
+  diet               Diet?
+  excluded_allergens Allergen[]
+  joined_at          DateTime   @default(now()) @db.Timestamptz(3)
+
+  group GroupOrder  @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  user  User        @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  items GroupItem[]
+
+  @@id([group_id, user_id])
+  @@index([user_id])
+  @@map("group_members")
+}
+
+// Who added what. Only a member can have items, all from the group's restaurant.
+model GroupItem {
+  group_id      String
+  user_id       String
+  dish_id       String
+  restaurant_id String
+  quantity      Int
+
+  member GroupMember @relation(fields: [group_id, user_id], references: [group_id, user_id], onDelete: Cascade, onUpdate: Restrict)
+  group  GroupOrder  @relation(fields: [group_id, restaurant_id], references: [id, restaurant_id], onDelete: Cascade, onUpdate: Restrict)
+  dish   Dish        @relation(fields: [dish_id, restaurant_id], references: [id, restaurant_id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([group_id, user_id, dish_id])
+  @@map("group_items")
 }

@@ -106,7 +106,8 @@ cancelling, D29) are merged; production has its tables and migrations. Issue 15
 status and the `/orders` history page, D31) and 17 (usual order, D34) are done. Issue 19 (D35)
 is still open: the live checks ran (see PROGRESS) and some MCP requests there still time out.
 Issues 20 and 26 (D36) are closed. Issue 21 (Hinglish and voice, D37) is built on
-`main`; hands-free voice mode (D38) is on `feat/voice-mode`. Production needs `SARVAM_API_KEY`
+`main`, as is hands-free voice mode (D38). Group ordering (issue 22, D39) is on
+`feat/22-group-ordering`; production needs migration `20261227144657_group_orders`. Production needs `SARVAM_API_KEY`
 on the AI service.
 
 Everything stays on Vercel; the planned AWS move was dropped (D35).

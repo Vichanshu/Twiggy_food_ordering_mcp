@@ -773,7 +773,7 @@ Example request body:
 
 ### `GET /api/orders`
 
-Past orders.
+Past orders. `personal_only=true` leaves out group orders; Genie uses it so that other people's choices do not become the user's habits.
 
 **Auth:** user. **Success:** 200. **Errors:** `validation_error`, `unauthorized`.
 
@@ -1256,6 +1256,311 @@ The conversation's fields, plus `messages` (each `role` is `user` or `assistant`
   }
 }
 ```
+
+### `GET /api/group`
+
+The caller's own open group order, if any. `group` is null when there is none.
+
+**Auth:** session. **Success:** 200. **Errors:** `unauthorized`.
+
+```json
+{
+  "group": {
+    "id": "grp_01",
+    "status": "open",
+    "is_owner": true,
+    "restaurant": {
+      "id": "R001",
+      "name": "Spice Garden"
+    },
+    "expires_at": "2026-12-28T21:00:00+05:30",
+    "version": 2,
+    "members": [
+      {
+        "id": "usr_01",
+        "name": "Asha",
+        "you": true,
+        "owner": true,
+        "items": [
+          {
+            "dish_id": "D0001",
+            "name": "Masala Dosa",
+            "allergens": [],
+            "quantity": 1,
+            "line_total": 180
+          }
+        ]
+      },
+      {
+        "id": "usr_02",
+        "name": "Ravi",
+        "you": false,
+        "owner": false,
+        "items": [
+          {
+            "dish_id": "D0002",
+            "name": "Paneer Tikka",
+            "allergens": [
+              "dairy"
+            ],
+            "quantity": 1,
+            "line_total": 260
+          }
+        ]
+      }
+    ],
+    "total": 440
+  }
+}
+```
+
+### `POST /api/group`
+
+Move the cart into a new group order and get its invitation. Ends the caller's previous group. The personal cart is left empty. The token is shown only here and by the link endpoint.
+
+**Auth:** session. **Success:** 201. **Errors:** `unauthorized`, `forbidden`, `cart_empty`, `diet_conflict`, `allergen_conflict`, `restaurant_closed`, `different_city`, `rate_limited`.
+
+```json
+{
+  "group_id": "grp_01",
+  "token": "invite-token-shown-once"
+}
+```
+
+### `POST /api/group/join`
+
+Join a group order with its invitation. At most six people, the owner included.
+
+**Auth:** session. **Success:** 200. **Errors:** `unauthorized`, `validation_error`, `forbidden`, `not_found`, `rate_limited`.
+
+```json
+{
+  "group_id": "grp_01"
+}
+```
+
+### `GET /api/group/{id}`
+
+The group order: who added what. Members only. Never shows anyone's diet, allergies or address.
+
+**Auth:** session. **Success:** 200. **Errors:** `unauthorized`, `not_found`.
+
+```json
+{
+  "id": "grp_01",
+  "status": "open",
+  "is_owner": true,
+  "restaurant": {
+    "id": "R001",
+    "name": "Spice Garden"
+  },
+  "expires_at": "2026-12-28T21:00:00+05:30",
+  "version": 2,
+  "members": [
+    {
+      "id": "usr_01",
+      "name": "Asha",
+      "you": true,
+      "owner": true,
+      "items": [
+        {
+          "dish_id": "D0001",
+          "name": "Masala Dosa",
+          "allergens": [],
+          "quantity": 1,
+          "line_total": 180
+        }
+      ]
+    },
+    {
+      "id": "usr_02",
+      "name": "Ravi",
+      "you": false,
+      "owner": false,
+      "items": [
+        {
+          "dish_id": "D0002",
+          "name": "Paneer Tikka",
+          "allergens": [
+            "dairy"
+          ],
+          "quantity": 1,
+          "line_total": 260
+        }
+      ]
+    }
+  ],
+  "total": 440
+}
+```
+
+### `DELETE /api/group/{id}`
+
+End the group order. Owner only.
+
+**Auth:** session. **Success:** 200. **Errors:** `unauthorized`, `forbidden`, `not_found`.
+
+```json
+{
+  "id": "grp_01",
+  "status": "open",
+  "is_owner": true,
+  "restaurant": {
+    "id": "R001",
+    "name": "Spice Garden"
+  },
+  "expires_at": "2026-12-28T21:00:00+05:30",
+  "version": 2,
+  "members": [
+    {
+      "id": "usr_01",
+      "name": "Asha",
+      "you": true,
+      "owner": true,
+      "items": [
+        {
+          "dish_id": "D0001",
+          "name": "Masala Dosa",
+          "allergens": [],
+          "quantity": 1,
+          "line_total": 180
+        }
+      ]
+    },
+    {
+      "id": "usr_02",
+      "name": "Ravi",
+      "you": false,
+      "owner": false,
+      "items": [
+        {
+          "dish_id": "D0002",
+          "name": "Paneer Tikka",
+          "allergens": [
+            "dairy"
+          ],
+          "quantity": 1,
+          "line_total": 260
+        }
+      ]
+    }
+  ],
+  "total": 440
+}
+```
+
+### `POST /api/group/{id}/link`
+
+Replace the invitation. Owner only. The old link stops working; people who joined stay.
+
+**Auth:** session. **Success:** 200. **Errors:** `unauthorized`, `forbidden`, `not_found`.
+
+```json
+{
+  "group_id": "grp_01",
+  "token": "invite-token-shown-once"
+}
+```
+
+### `GET /api/group/{id}/menu`
+
+The restaurant's dishes the caller may eat. Checked against the caller's own profile.
+
+**Auth:** session. **Success:** 200. **Errors:** `unauthorized`, `forbidden`, `not_found`.
+
+```json
+{
+  "dishes": [
+    {
+      "id": "D0001",
+      "name": "Masala Dosa",
+      "veg_type": "veg",
+      "allergens": [],
+      "price": 180
+    }
+  ],
+  "hidden_unsafe_dishes": 2
+}
+```
+
+### `POST /api/group/{id}/items`
+
+Set the quantity of one dish. Members change their own dishes. The owner may also remove another member's with `member_id` and quantity 0.
+
+**Auth:** session. **Success:** 200. **Errors:** `unauthorized`, `validation_error`, `forbidden`, `not_found`, `diet_conflict`, `allergen_conflict`, `restaurant_closed`, `different_city`, `different_restaurant`, `budget_exceeded`.
+
+```json
+{
+  "id": "grp_01",
+  "status": "open",
+  "is_owner": true,
+  "restaurant": {
+    "id": "R001",
+    "name": "Spice Garden"
+  },
+  "expires_at": "2026-12-28T21:00:00+05:30",
+  "version": 2,
+  "members": [
+    {
+      "id": "usr_01",
+      "name": "Asha",
+      "you": true,
+      "owner": true,
+      "items": [
+        {
+          "dish_id": "D0001",
+          "name": "Masala Dosa",
+          "allergens": [],
+          "quantity": 1,
+          "line_total": 180
+        }
+      ]
+    },
+    {
+      "id": "usr_02",
+      "name": "Ravi",
+      "you": false,
+      "owner": false,
+      "items": [
+        {
+          "dish_id": "D0002",
+          "name": "Paneer Tikka",
+          "allergens": [
+            "dairy"
+          ],
+          "quantity": 1,
+          "line_total": 260
+        }
+      ]
+    }
+  ],
+  "total": 440
+}
+```
+
+### `POST /api/group/{id}/preview`
+
+Check the whole group order and get a confirmation. Owner only. Above 2000 rupees the answer is `consent_required` until `acknowledged_total` repeats the total.
+
+**Auth:** session. **Success:** 200. **Errors:** `unauthorized`, `validation_error`, `forbidden`, `not_found`, `cart_empty`, `cart_changed`, `total_changed`, `diet_conflict`, `allergen_conflict`, `restaurant_closed`, `different_city`, `budget_exceeded`.
+
+```json
+{
+  "status": "ready",
+  "confirmation_id": "conf_01",
+  "expires_at": "2026-12-28T19:05:00+05:30",
+  "total": 440,
+  "eta_minutes": 32,
+  "address": null,
+  "warnings": []
+}
+```
+
+### `POST /api/group/{id}/place`
+
+Place the previewed group order. Owner only. Any change to the dishes or to a member's profile refuses it. The personal order endpoints never accept this confirmation.
+
+**Auth:** session. **Success:** 201. **Errors:** `unauthorized`, `validation_error`, `forbidden`, `not_found`, `confirmation_invalid`, `confirmation_expired`, `confirmation_used`, `cart_changed`, `cart_empty`, `diet_conflict`, `allergen_conflict`, `restaurant_closed`, `different_city`, `budget_exceeded`.
 
 ### `POST /api/voice`
 

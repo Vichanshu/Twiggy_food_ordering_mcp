@@ -1,0 +1,12 @@
+{
+  "dishes": [
+    {
+      "id": "D0001",
+      "name": "Masala Dosa",
+      "veg_type": "veg",
+      "allergens": [],
+      "price": 180
+    }
+  ],
+  "hidden_unsafe_dishes": 2
+}

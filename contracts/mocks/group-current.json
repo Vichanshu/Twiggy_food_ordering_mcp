@@ -1,0 +1,48 @@
+{
+  "group": {
+    "id": "grp_01",
+    "status": "open",
+    "is_owner": true,
+    "restaurant": {
+      "id": "R001",
+      "name": "Spice Garden"
+    },
+    "expires_at": "2026-12-28T21:00:00+05:30",
+    "version": 2,
+    "members": [
+      {
+        "id": "usr_01",
+        "name": "Asha",
+        "you": true,
+        "owner": true,
+        "items": [
+          {
+            "dish_id": "D0001",
+            "name": "Masala Dosa",
+            "allergens": [],
+            "quantity": 1,
+            "line_total": 180
+          }
+        ]
+      },
+      {
+        "id": "usr_02",
+        "name": "Ravi",
+        "you": false,
+        "owner": false,
+        "items": [
+          {
+            "dish_id": "D0002",
+            "name": "Paneer Tikka",
+            "allergens": [
+              "dairy"
+            ],
+            "quantity": 1,
+            "line_total": 260
+          }
+        ]
+      }
+    ],
+    "total": 440
+  }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Cart, type CartData } from "@/components/cart";
 import { CloseIcon } from "@/components/icons";
+import { ShareCart } from "@/components/share-cart";
 
 // Below this width the cart lies over the chat.
 export const WIDE_SCREEN = "(min-width: 1024px)";
@@ -53,6 +54,7 @@ export function CartPanel({
         </header>
         <div className="flex-1 overflow-y-auto px-5 pb-5">
           <Cart cart={cart} />
+          <ShareCart open={open} hasItems={(cart?.items.length ?? 0) > 0} />
         </div>
       </div>
     </aside>

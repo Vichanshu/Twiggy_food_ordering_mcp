@@ -364,3 +364,11 @@ the microphone and the browser's voice replaced by a recorder, one tap added a d
 the order and placed it once with "Haan, confirm karo". One clip was misheard as "Haa, order
 kaadu", which ordered nothing. Not tried: a real voice, real speech output, phones and the
 deployed site.
+
+## Issue 22: group ordering (2026-12-27)
+
+Built on `feat/22-group-ordering` (D39). On a local database: web 452 tests and AI 330 tests pass,
+the 68 public MCP cases pass, and the production build succeeds. In a browser, an owner shared a
+cart, a friend with a dairy allergy signed up from the link and got a menu without dairy, added a
+dish, and the owner placed the order for both. Not tried on the live site; the production database
+does not have the new migration yet.
