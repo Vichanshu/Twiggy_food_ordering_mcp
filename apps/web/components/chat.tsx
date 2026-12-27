@@ -398,7 +398,9 @@ export function Chat() {
               className={fresh ? "px-4 pb-6 text-center" : "flex-1 overflow-y-auto px-4 py-4"}
               aria-live="polite"
             >
-              {fresh ? (
+              {!ready && !problem ? (
+                <Opening />
+              ) : fresh ? (
                 <p className="text-2xl font-semibold tracking-tight sm:text-3xl">
                   What would you like to eat?
                 </p>
@@ -534,6 +536,26 @@ export function Chat() {
       </div>
 
       <CartPanel cart={cart} open={cartOpen} onClose={() => setCartOpen(false)} />
+    </div>
+  );
+}
+
+/** While the chat is being fetched. */
+function Opening() {
+  return (
+    <div role="status" className="flex h-full flex-col items-center justify-center gap-4">
+      <p className="text-3xl font-semibold tracking-tight">
+        Twiggy <span className="text-orange-600">Genie</span>
+      </p>
+      <div className="flex gap-1.5" aria-hidden="true">
+        {["[animation-delay:-300ms]", "[animation-delay:-150ms]", ""].map((delay) => (
+          <span
+            key={delay}
+            className={`size-2.5 rounded-full bg-orange-600 motion-safe:animate-bounce ${delay}`}
+          />
+        ))}
+      </div>
+      <p className="text-sm opacity-70">Setting your table…</p>
     </div>
   );
 }
