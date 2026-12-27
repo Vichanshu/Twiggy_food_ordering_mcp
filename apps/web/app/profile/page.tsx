@@ -1,16 +1,18 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { z } from "zod";
 import { McpTokens } from "@/components/mcp-tokens";
+import { PageHeader } from "@/components/page-header";
 import { ProfileFields } from "@/components/profile-fields";
 import { api, message } from "@/lib/client";
 import type { profileResponse } from "@/lib/contracts/auth";
 
+type User = { id: string; email: string | null; name: string | null };
+
 async function currentUser() {
-  return (await api<{ user: { id: string } }>("/api/auth/me")).user.id;
+  return (await api<{ user: User }>("/api/auth/me")).user;
 }
 
 export default function Profile() {
@@ -18,7 +20,7 @@ export default function Profile() {
   const [profile, setProfile] = useState<z.infer<typeof profileResponse> | null>(null);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
-  const [owner, setOwner] = useState("");
+  const [owner, setOwner] = useState<User | null>(null);
 
   useEffect(() => {
     Promise.all([currentUser(), api<z.infer<typeof profileResponse>>("/api/profile")])
@@ -31,7 +33,7 @@ export default function Profile() {
 
   // Another tab may have signed in as someone else. This page is then theirs to reload.
   async function sameAccount() {
-    if ((await currentUser()) === owner) return true;
+    if ((await currentUser()).id === owner?.id) return true;
     location.reload();
     return false;
   }
@@ -79,53 +81,62 @@ export default function Profile() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-md space-y-6 px-4 py-6">
-      <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Profile</h1>
-        <Link className="button" href="/">
-          Back to chat
-        </Link>
-      </header>
+    <main className="mx-auto w-full max-w-2xl space-y-4 px-4 py-6">
+      <PageHeader title="Profile" />
       {profile ? (
         <form key={profile.version} onSubmit={save} className="space-y-4">
-          <ProfileFields {...profile} />
-          <label className="label">
-            Usual budget (₹)
-            <input
-              name="budget"
-              type="number"
-              min={1}
-              step={1}
-              required
-              className="field"
-              defaultValue={profile.budget}
-            />
-          </label>
-          <label className="label">
-            Delivery address
-            <input
-              name="address"
-              className="field"
-              maxLength={200}
-              defaultValue={profile.address ?? ""}
-            />
-          </label>
-          <button type="submit" className="button button-primary w-full" disabled={saving}>
-            Save
-          </button>
+          <section className="card space-y-4 p-5">
+            <h2 className="font-semibold">Food preferences</h2>
+            <ProfileFields {...profile} />
+          </section>
+          <section className="card space-y-4 p-5">
+            <h2 className="font-semibold">Delivery and budget</h2>
+            <label className="label">
+              Delivery address
+              <input
+                name="address"
+                className="field"
+                maxLength={200}
+                defaultValue={profile.address ?? ""}
+              />
+            </label>
+            <label className="label sm:max-w-48">
+              Usual budget (₹)
+              <input
+                name="budget"
+                type="number"
+                min={1}
+                step={1}
+                required
+                className="field"
+                defaultValue={profile.budget}
+              />
+            </label>
+          </section>
+          <div className="flex items-center justify-end gap-3">
+            {note && (
+              <p role="status" className="text-sm">
+                {note}
+              </p>
+            )}
+            <button type="submit" className="button button-primary px-6" disabled={saving}>
+              Save changes
+            </button>
+          </div>
         </form>
       ) : (
-        <p className="opacity-70">Loading…</p>
-      )}
-      {note && (
-        <p role="status" className="text-sm">
-          {note}
-        </p>
+        <p className="opacity-70">{note || "Loading…"}</p>
       )}
       <McpTokens sameAccount={sameAccount} />
-      <button type="button" className="button" onClick={signOut}>
-        Sign out
-      </button>
+      <section className="card flex flex-wrap items-center justify-between gap-3 p-5">
+        <div className="min-w-0">
+          <h2 className="font-semibold">{owner?.name ?? "Account"}</h2>
+          <p className="truncate text-sm opacity-70">{owner?.email}</p>
+        </div>
+        <button type="button" className="button" onClick={signOut}>
+          Sign out
+        </button>
+      </section>
     </main>
   );
 }

@@ -1,11 +1,19 @@
 import type { z } from "zod";
+import { CartIcon } from "@/components/icons";
 import type { cartResponse } from "@/lib/contracts/orders";
 
 export type CartData = z.infer<typeof cartResponse>;
 
 export function Cart({ cart }: { cart: CartData | null }) {
   if (!cart) return <p className="text-sm opacity-70">Loading cart…</p>;
-  if (cart.items.length === 0) return <p className="text-sm opacity-70">Your cart is empty.</p>;
+  if (cart.items.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-2 py-12 text-center opacity-60">
+        <CartIcon className="size-10" />
+        <p className="text-sm">Your cart is empty.</p>
+      </div>
+    );
+  }
   return (
     <div className="space-y-3 text-sm">
       <p className="font-medium">{cart.restaurant?.name}</p>

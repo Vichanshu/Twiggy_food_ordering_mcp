@@ -35,7 +35,7 @@ export function OrderCard({ order, live }: { order: Order; live: boolean }) {
 
   const shown = watching ? watched : order;
   return (
-    <div className="rounded-lg border border-foreground/15 px-3 py-2 text-sm">
+    <div className="card px-4 py-3 text-left text-sm">
       <p className="flex justify-between gap-3">
         <span className="font-medium">
           {shown.restaurant.name} · ₹{shown.total}
@@ -84,7 +84,7 @@ export function ActiveOrders() {
     <section
       aria-label="Your orders"
       aria-live="polite"
-      className="max-h-40 space-y-2 overflow-y-auto border-b border-foreground/15 p-3"
+      className="mx-auto max-h-40 w-full max-w-3xl shrink-0 space-y-2 overflow-y-auto px-4 py-2"
     >
       {orders.map((order, index) => (
         <OrderCard key={order.id} order={order} live={index < MAX_STREAMS} />

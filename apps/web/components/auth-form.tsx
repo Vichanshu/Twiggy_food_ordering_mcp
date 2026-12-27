@@ -30,8 +30,15 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-4 py-8">
-      <h1 className="text-3xl font-semibold">Twiggy Genie</h1>
-      <form onSubmit={submit} className="space-y-4">
+      <div className="text-center">
+        <h1 className="text-3xl font-semibold tracking-tight">
+          Twiggy <span className="text-orange-600">Genie</span>
+        </h1>
+        <p className="mt-1 text-sm opacity-70">
+          Say what you feel like eating. You confirm every order.
+        </p>
+      </div>
+      <form onSubmit={submit} className="card space-y-4 p-6">
         {signup && (
           <label className="label">
             Name
@@ -64,7 +71,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           {signup ? "Create account" : "Sign in"}
         </button>
       </form>
-      <p className="text-sm">
+      <p className="text-center text-sm">
         {signup ? "Already have an account? " : "New here? "}
         <Link className="underline" href={signup ? "/login" : "/signup"}>
           {signup ? "Sign in" : "Create an account"}

@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MAX_STREAMS, OrderCard, type OrderPage } from "@/components/orders";
+import { PageHeader } from "@/components/page-header";
 import { api, message } from "@/lib/client";
 
 export default function Orders() {
@@ -28,13 +28,8 @@ export default function Orders() {
   }, [page]);
 
   return (
-    <main className="mx-auto w-full max-w-2xl space-y-3 p-4">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold">Your orders</h1>
-        <Link className="button" href="/">
-          Back to chat
-        </Link>
-      </header>
+    <main className="mx-auto w-full max-w-2xl space-y-4 px-4 py-6">
+      <PageHeader title="Your orders" />
 
       {problem && (
         <p role="alert" className="text-sm text-red-600">
@@ -42,7 +37,7 @@ export default function Orders() {
         </p>
       )}
       {!loaded && !problem && <p className="text-sm opacity-70">Loading…</p>}
-      {loaded?.total === 0 && <p className="opacity-70">No orders yet.</p>}
+      {loaded?.total === 0 && <p className="card p-8 text-center opacity-70">No orders yet.</p>}
       {loaded?.orders.map((order, index) => (
         <div key={order.id}>
           <p className="mb-1 text-xs opacity-70">{new Date(order.placed_at).toLocaleString()}</p>

@@ -313,6 +313,8 @@ the allergen and requiring a yes keeps that a deliberate choice.
 - The cart is polled every 5 seconds, which also shows changes made over MCP.
 - MCP tokens are created on the profile page and never stored by the browser.
 - Replies are shown as text. Only `**bold**` is formatted.
+- Changing city empties the cart, because its restaurant cannot deliver there. The
+  order's diet, allergen and limit restrictions stay. The header asks first.
 
 **Why:** It uses the existing API, needs no new dependency and is easy to explain.
 

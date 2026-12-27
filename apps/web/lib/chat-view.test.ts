@@ -1,5 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { applyEvent, type ChatEvent, isOutdated, type Item, readEvents } from "./chat-view.ts";
+import {
+  applyEvent,
+  asksAboutCart,
+  type ChatEvent,
+  hasNewItems,
+  isOutdated,
+  type Item,
+  readEvents,
+} from "./chat-view.ts";
 
 const encode = (text: string) => new TextEncoder().encode(text);
 const data = (event: object) => `data: ${JSON.stringify(event)}\n\n`;
@@ -69,4 +77,21 @@ test("a question is outdated once it expires or the cart changes", () => {
   expect(isOutdated(question, undefined, before)).toBe(false);
   expect(isOutdated(question, 5, before)).toBe(true);
   expect(isOutdated(question, 4, before + 120_000)).toBe(true);
+});
+
+test("the cart is shown when something is put in it, not on every change", () => {
+  const two = [{ dish_id: "D1", quantity: 2 }];
+  expect(hasNewItems(undefined, two)).toBe(true);
+  expect(hasNewItems([], two)).toBe(true);
+  expect(hasNewItems([{ dish_id: "D1", quantity: 1 }], two)).toBe(true);
+  expect(hasNewItems([{ dish_id: "D2", quantity: 2 }], two)).toBe(true);
+  expect(hasNewItems(two, two)).toBe(false);
+  expect(hasNewItems(two, [{ dish_id: "D1", quantity: 1 }])).toBe(false);
+  expect(hasNewItems(two, [])).toBe(false);
+});
+
+test("a question about the cart is recognised", () => {
+  expect(asksAboutCart("What is in my Cart?")).toBe(true);
+  expect(asksAboutCart("show the basket")).toBe(true);
+  expect(asksAboutCart("a cartload of dosas")).toBe(false);
 });

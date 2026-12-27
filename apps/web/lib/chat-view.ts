@@ -29,6 +29,24 @@ export function applyEvent(items: Item[], event: ChatEvent): Item[] {
   return items;
 }
 
+/** Whether a message is about the cart, so the cart is shown. */
+export function asksAboutCart(text: string) {
+  return /\b(cart|basket)\b/i.test(text);
+}
+
+type Line = { dish_id: string; quantity: number };
+
+/**
+ * Whether something was just put in the cart. `before` is what it held when last
+ * seen, or undefined on the first load. Removing something does not count.
+ */
+export function hasNewItems(before: Line[] | undefined, items: Line[]) {
+  return items.some((item) => {
+    const had = before?.find((line) => line.dish_id === item.dish_id);
+    return item.quantity > (had?.quantity ?? 0);
+  });
+}
+
 /** A button for this question would now be refused, so it is not offered. */
 export function isOutdated(question: Question, cartVersion: number | undefined, now: number) {
   const asked = question.type === "consent_required" ? question : question.summary;

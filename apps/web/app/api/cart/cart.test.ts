@@ -383,6 +383,42 @@ describe.skipIf(!testServerUrl)("cart", () => {
     });
   });
 
+  describe("changing city", () => {
+    async function session() {
+      resetRateLimits();
+      const account = {
+        email: `city-${crypto.randomUUID()}@example.com`, password: "a-long-password", name: "A",
+        city: "Pune", diet: "nonveg",
+      };
+      const headers = { host: "localhost:3000", origin: ORIGIN };
+      const response = await signup(
+        new Request(`${ORIGIN}/api`, { method: "POST", headers, body: JSON.stringify(account) }),
+      );
+      return { ...headers, cookie: response.headers.get("set-cookie")!.split(";")[0] };
+    }
+
+    const patch = (headers: Headers, body: object) =>
+      patchProfile(new Request(`${ORIGIN}/api`, { method: "PATCH", headers, body: JSON.stringify(body) }));
+
+    test("empties the cart and keeps what the order excludes", async () => {
+      const auth = await session();
+      const before = await add(auth, "PLAIN", { exclude_allergens: ["egg"] });
+      expect((await patch(auth, { city: "Mumbai" })).status).toBe(200);
+      expect(await view(auth)).toMatchObject({
+        version: before.version + 1, restaurant: null, items: [], total: 0,
+        excluded_allergens: ["egg"],
+      });
+      expect(lines(await add(auth, "FAR"))).toEqual(["FARx1"]);
+    });
+
+    test("saving the same city or another setting keeps the cart", async () => {
+      const auth = await session();
+      await add(auth, "PLAIN");
+      await patch(auth, { city: "Pune", budget: 900 });
+      expect(lines(await view(auth))).toEqual(["PLAINx1"]);
+    });
+  });
+
   describe("approvals", () => {
     test("every change voids this user's pending approvals", async () => {
       const { id, auth } = await user();

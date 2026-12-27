@@ -246,7 +246,7 @@ Read the profile. `version` goes up on every change.
 
 ### `PATCH /api/profile`
 
-Change any of the fields. A change raises `version` and voids open confirmations, consents, approvals and questions. `lat` and `lng` go together. Changing `city` clears the saved `address`, `lat` and `lng` unless new ones are sent.
+Change any of the fields. A change raises `version` and voids open confirmations, consents, approvals and questions. `lat` and `lng` go together. Changing `city` empties the cart, keeping its order restrictions, and clears the saved `address`, `lat` and `lng` unless new ones are sent.
 
 **Auth:** session. **Success:** 200. **Errors:** `validation_error`, `unauthorized`, `forbidden`.
 
