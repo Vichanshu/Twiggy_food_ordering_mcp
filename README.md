@@ -36,7 +36,7 @@ Or sign up on the web app and chat with Genie.
 - Order status updates live on the web app.
 - Order together: share a link, and each person adds dishes checked against their
   own diet and allergies. Only the owner can place the order.
-- A new chat suggests real dishes for the time of day and the weather, within your
+- **Suggest something** on a new chat offers real dishes for the time of day and the weather, within your
   diet, allergies and budget. Weather data by [Open-Meteo.com](https://open-meteo.com/)
   ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 - Genie understands Hinglish. In voice mode you talk and it answers aloud, up to

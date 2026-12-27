@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { z } from "zod";
 import type { suggestionsResponse } from "@/lib/contracts/suggestions";
 import { api } from "@/lib/client";
@@ -16,14 +16,22 @@ const EXAMPLES = [
 ];
 
 const MEALS: Record<Data["meal"], string> = {
-  breakfast: "morning",
+  breakfast: "breakfast",
   lunch: "lunch",
-  evening: "evening",
+  evening: "an evening snack",
   dinner: "dinner",
-  late_night: "late night",
+  late_night: "a late-night bite",
 };
 
-/** The first buttons of a new chat. Each one sends an ordinary message to Genie. */
+// The weather says it first; on an ordinary day, or without it, the time does.
+function greeting({ weather, meal, city }: Data) {
+  if (weather === "rainy") return `Looks like it's raining in ${city}`;
+  if (weather === "hot") return `Looks like it's hot in ${city}`;
+  if (weather === "cold") return `Looks like it's chilly in ${city}`;
+  return `Looks like it's time for ${MEALS[meal]} in ${city}`;
+}
+
+/** A button on a new chat. Each suggestion it shows sends an ordinary message to Genie. */
 export function Suggestions({
   disabled,
   onPick,
@@ -31,22 +39,35 @@ export function Suggestions({
   disabled: boolean;
   onPick: (message: string) => void;
 }) {
-  // Null until the answer is in, so the examples do not flash first.
   const [data, setData] = useState<Data | null>(null);
+  const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    api<Data>("/api/suggestions").then(
-      (answer) => !cancelled && setData(answer),
-      () => !cancelled && setFailed(true),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  async function suggest() {
+    setLoading(true);
+    try {
+      setData(await api<Data>("/api/suggestions"));
+    } catch {
+      setFailed(true);
+    }
+    setLoading(false);
+  }
 
-  if (!data && !failed) return null;
+  if (!data && !failed) {
+    return (
+      <div className="flex justify-center px-4">
+        <button
+          type="button"
+          className="button rounded-full font-normal"
+          disabled={disabled || loading}
+          onClick={() => void suggest()}
+        >
+          {loading ? "Finding something…" : "Suggest something"}
+        </button>
+      </div>
+    );
+  }
+
   const dishes = data?.dishes ?? [];
   const buttons = dishes.length
     ? dishes.map((dish) => ({
@@ -57,16 +78,10 @@ export function Suggestions({
           `the ₹${dish.price} one that takes ${dish.eta_minutes} minutes`,
       }))
     : EXAMPLES.map((text) => ({ label: text, message: text }));
-  const weather = data?.weather && data.weather !== "mild" ? `${data.weather} ` : "";
 
   return (
     <div className="mx-auto max-w-3xl px-4 text-center">
-      {data && dishes.length > 0 && (
-        <p className="pb-2 text-sm opacity-70">
-          Picked for {weather}
-          {MEALS[data.meal]} in {data.city}
-        </p>
-      )}
+      {data && dishes.length > 0 && <p className="pb-2 text-sm opacity-70">{greeting(data)}</p>}
       <div className="flex flex-wrap justify-center gap-2">
         {buttons.map((button) => (
           <button
@@ -82,24 +97,6 @@ export function Suggestions({
           </button>
         ))}
       </div>
-      {/* Required by Open-Meteo's licence (CC BY 4.0) wherever its data is shown. */}
-      {data?.weather && (
-        <p className="pt-2 text-xs opacity-50">
-          <a className="underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-            Weather data by Open-Meteo.com
-          </a>{" "}
-          (
-          <a
-            className="underline"
-            href="https://creativecommons.org/licenses/by/4.0/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            CC BY 4.0
-          </a>
-          )
-        </p>
-      )}
     </div>
   );
 }

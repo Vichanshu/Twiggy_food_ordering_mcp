@@ -233,7 +233,8 @@ owner's cart into the group. `lib/group.ts` holds the rules:
 
 ## Suggestions
 
-`GET /api/suggestions` (D40) picks up to four dishes for a new chat. The time
+`GET /api/suggestions` (D40) picks up to four dishes when the user presses
+**Suggest something** on a new chat. The time
 in India and the weather choose which dish names to look for
 (`lib/rules/moment.ts`); the dishes come from the city's open restaurants and pass
 the same safety rules as ordering, plus the profile budget and the cart's
