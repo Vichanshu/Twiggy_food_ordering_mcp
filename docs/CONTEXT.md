@@ -92,9 +92,13 @@ call those APIs. External clients reach MCP through the `/mcp` rewrite.
 Issue 12 (first deployment, D24) is deployed and checked. Production uses the
 `production` database branch; local work uses `dev` (D25).
 
-- Web app: `https://twiggy-web-two.vercel.app`
-- MCP server for clients: `https://twiggy-web-two.vercel.app/mcp`
-- Python service: `https://twiggy-ai-sooty.vercel.app`
+- Web app: `https://twiggy-food-ordering-mcp.vercel.app`
+- MCP server for clients: `https://twiggy-food-ordering-mcp.vercel.app/mcp`
+- Python service: `https://twiggy-smoky.vercel.app`
+
+These are on a second Vercel account, since 2026-12-27, to get more CPU time. Its AI project is
+named `twiggy`. The first account's `twiggy-web-two` and `twiggy-ai-sooty` still deploy from
+`main`. Either database branch may be in use, so apply a new migration to both.
 
 Open risk: some streamed replies from Vercel stalled in testing (see PROGRESS).
 The chat screen detects this and offers a reload; the cause is still unknown.
