@@ -313,3 +313,13 @@ id in both logs and no token in either. The Git history holds no real secret (on
 connection strings), and `npm audit` and `pip-audit` found no known vulnerabilities.
 
 Still to do: merge, check the Vercel variables, then run the public MCP and task checks live.
+
+## Issue 19: live stall in MCP connections (2026-12-27)
+
+After pull request 51 was deployed, 61 and 57 of the 64 public MCP cases passed, the failures all
+timeouts. About 1 in 80 `notifications/initialized` posts to the live `/mcp` never finished,
+through the web app and straight to the AI service; tool calls, listing and connecting did not
+stall. The library replies 202 and then hands the message on, and on Vercel that last step can
+hang. It did not reproduce locally. Fix: an authenticated notification is now answered without
+reaching the library, since a stateless server does nothing with it. 288 AI tests pass. To verify
+after deployment.

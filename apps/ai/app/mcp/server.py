@@ -17,6 +17,10 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, TextContent, Tool, ToolAnnotations
 from pydantic import AnyHttpUrl, BaseModel, ValidationError
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import Settings
 from app.mcp import schemas
@@ -122,6 +126,44 @@ def tool_result(data: dict[str, Any], *, is_error: bool = False) -> CallToolResu
     )
 
 
+def answer_notifications(handle: ASGIApp) -> ASGIApp:
+    """Accepts a notification without passing it to the MCP library.
+
+    A stateless server does nothing with one. The library replies and then hands it
+    to a task of its own, and on Vercel about one in 80 never finished. Only a
+    caller whose token was accepted gets this far.
+    """
+
+    async def handle_request(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["method"] != "POST":
+            await handle(scope, receive, send)
+            return
+        body = await Request(scope, receive).body()
+        if is_notification(body):
+            await Response(status_code=202)(scope, receive, send)
+            return
+
+        # The body has been read, so the library is given it again.
+        unread = [{"type": "http.request", "body": body, "more_body": False}]
+
+        async def replay() -> Message:
+            return unread.pop() if unread else await receive()
+
+        await handle(scope, replay, send)
+
+    return handle_request
+
+
+def is_notification(body: bytes) -> bool:
+    try:
+        message = json.loads(body)
+    except ValueError:
+        return False
+    if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+        return False
+    return str(message.get("method")).startswith("notifications/") and "id" not in message
+
+
 class TwiggyMCP(FastMCP):
     """FastMCP, listing and running the tools from their schemas.
 
@@ -132,6 +174,12 @@ class TwiggyMCP(FastMCP):
     def __init__(self, web: httpx.AsyncClient, **settings: Any) -> None:
         self.web = web
         super().__init__("twiggy", instructions=INSTRUCTIONS, **settings)
+
+    def streamable_http_app(self) -> Starlette:
+        app = super().streamable_http_app()
+        manager = self.session_manager
+        manager.handle_request = answer_notifications(manager.handle_request)  # type: ignore[method-assign, assignment]
+        return app
 
     async def list_tools(self) -> list[Tool]:
         return [
