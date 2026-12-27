@@ -1,7 +1,7 @@
 # Architecture
 
-How Twiggy Genie is built, and why. `PLAN.md` holds the shared design and
-`DECISIONS.md` each decision with its date.
+How Twiggy Genie is built, and why. `docs/PLAN.md` holds the shared design and
+`docs/DECISIONS.md` each decision with its date.
 
 ## Services
 
@@ -316,13 +316,13 @@ The details are in `API.md`.
 
 ## Contracts
 
-[`API.md`](API.md) lists the input and output of every endpoint and tool. The
+[`docs/API.md`](docs/API.md) lists the input and output of every endpoint and tool. The
 schemas are in `apps/web/lib/contracts` (REST) and `apps/ai/app/mcp/schemas.py`
 (MCP), with shared example responses in `contracts/mocks`.
 
 ## Database
 
-[`DATABASE.md`](DATABASE.md) has the ER diagram, constraints and safety rules.
+[`docs/DATABASE.md`](docs/DATABASE.md) has the ER diagram, constraints and safety rules.
 Prisma owns the `public` schema; LangGraph owns `langgraph`.
 
 ## Rules
