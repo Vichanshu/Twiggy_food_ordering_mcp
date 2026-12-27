@@ -31,6 +31,9 @@ new connection points, such as the LangGraph saver, must do the same.
 
 ## Deployment
 
+Each `/api` and `/mcp` request gets an `X-Request-Id` in `apps/web/proxy.ts`, which the AI service
+echoes and passes back on its own calls, so one id follows a request through both logs (D35).
+
 Two Vercel projects from this repository, both in Singapore (`sin1`, next to the
 database). Merging to `main` deploys both. Migrations are run by hand.
 

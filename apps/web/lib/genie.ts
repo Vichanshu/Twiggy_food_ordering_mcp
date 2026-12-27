@@ -35,6 +35,7 @@ export async function callGenie(
   const response = await fetch(`${process.env.AI_SERVICE_URL ?? "http://localhost:8000"}${path}`, {
     ...init,
     headers: {
+      ...(init.headers as Record<string, string> | undefined),
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       "X-Service-Key": process.env.INTERNAL_SERVICE_KEY ?? "",

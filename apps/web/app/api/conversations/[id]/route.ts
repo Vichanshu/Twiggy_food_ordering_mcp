@@ -10,7 +10,10 @@ export const GET = route(async (request, { params }: { params: Promise<{ id: str
   const response = await callGenie(
     conversation,
     `/agent/conversations/${encodeURIComponent(conversation.id)}`,
-    { signal: AbortSignal.timeout(30_000) },
+    {
+      signal: AbortSignal.timeout(30_000),
+      headers: { "X-Request-Id": request.headers.get("x-request-id") ?? "" },
+    },
   );
   const { messages } = await response.json();
   const pending = await pendingQuestion(userId, conversation.id);

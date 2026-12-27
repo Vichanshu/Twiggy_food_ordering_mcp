@@ -301,3 +301,15 @@ Tried with the real model against `dev`: the usual was added after two orders of
 newer order of another; with no history Genie said so; a usual that now breaks an allergy was not
 added, and Genie asked permission as in D28; "something spicy today" was not saved and "I never
 like oily food, remember that" was. The full evaluation was not rerun.
+
+## Issue 19: production hardening (2026-12-27, live checks pending)
+
+Added request ids across both services, security headers, a limit on bearer-token requests, and a
+test that every internal endpoint refuses a caller without the service key (D35). AI log lines now
+print, and library URL logging is off. No migration.
+
+424 web and 286 AI tests pass. A local production build against `dev` showed the headers, one chat
+id in both logs and no token in either. The Git history holds no real secret (only placeholder
+connection strings), and `npm audit` and `pip-audit` found no known vulnerabilities.
+
+Still to do: merge, check the Vercel variables, then run the public MCP and task checks live.

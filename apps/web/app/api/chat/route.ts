@@ -24,6 +24,7 @@ export const POST = route(async (request) => {
   const reply = await callGenie(conversation, "/agent/chat", {
     method: "POST",
     body: JSON.stringify(body),
+    headers: { "X-Request-Id": request.headers.get("x-request-id") ?? "" },
   });
   // Passed on as it arrives.
   return new Response(reply.body, { headers: { "Content-Type": "text/event-stream" } });

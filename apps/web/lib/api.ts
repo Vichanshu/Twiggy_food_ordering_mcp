@@ -7,6 +7,9 @@ export function apiError(code: ErrorCode, message: string, extra?: { order_id: s
   return Response.json({ code, message, ...extra }, { status: ERROR_STATUS[code] });
 }
 
+const describe = (request: Request) =>
+  `${request.headers.get("x-request-id") ?? "-"} ${request.method} ${new URL(request.url).pathname}`;
+
 /**
  * Wraps a route handler. Helpers refuse a request by throwing the error
  * response, so handlers read from top to bottom.
@@ -22,7 +25,7 @@ export function route<Args extends unknown[]>(
       if (error instanceof Response) return error;
       // Only the name and code: database messages can quote hashes and input.
       const { name, code } = error as { name?: string; code?: string };
-      console.error(`${request.method} ${new URL(request.url).pathname}: ${name} ${code ?? ""}`);
+      console.error(`${describe(request)}: ${name} ${code ?? ""}`);
       return apiError("internal_error", "Something went wrong");
     }
   };
@@ -30,6 +33,8 @@ export function route<Args extends unknown[]>(
     const response = await answer(request, ...args);
     // Answers belong to one user, so no browser or proxy may keep them.
     response.headers.set("Cache-Control", "no-store");
+    // Refusals and failures only, without the query, body or any header value.
+    if (response.status >= 400) console.log(`${describe(request)} ${response.status}`);
     return response;
   };
 }
