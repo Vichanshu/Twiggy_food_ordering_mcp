@@ -1,10 +1,42 @@
 # Twiggy Genie
 
-Order food from any AI assistant over MCP. This repository holds the commerce
-API, the MCP server and the Genie web agent.
+Order food from any AI assistant over MCP, or by chatting with Genie on the web.
+Both use the same commerce rules: diet, allergies, opening state and budget are
+enforced by the API, so neither a model nor a client can skip them.
 
-**Status:** the REST API and the MCP server are built; the Genie web agent and
-most of the interface are not. See `docs/PROGRESS.md`.
+| | |
+|---|---|
+| Web app | https://twiggy-web-two.vercel.app |
+| MCP endpoint | `https://twiggy-web-two.vercel.app/mcp` |
+| Test tokens | `POST https://twiggy-web-two.vercel.app/api/eval/token` |
+
+The food, restaurants, orders and delivery are simulated from the supplied
+dataset. Nothing is charged or delivered.
+
+## Try it in one minute
+
+Get a token for a new test user:
+
+```bash
+curl -s -X POST https://twiggy-web-two.vercel.app/api/eval/token -H "Content-Type: application/json" -d '{"diet":"veg","allergens":["peanut"],"city":"Pune","budget":500}'
+```
+
+Connect any MCP client to the endpoint above with the header
+`Authorization: Bearer YOUR_TOKEN` (see [Use the MCP server](#use-the-mcp-server)).
+Or sign up on the web app and chat with Genie.
+
+## What it does
+
+- Search, menu, cart, preview, place, track and cancel, as eight MCP tools.
+- Diet and allergies from the profile are applied to every search and cart.
+- Nothing is ordered without a preview and a confirmation; above ₹2,000 a
+  separate consent comes first.
+- Genie asks when a request is unclear, remembers lasting tastes, and can order
+  your usual.
+- Order status updates live on the web app.
+
+How it works, and why, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A
+walkthrough to show it is in [docs/DEMO.md](docs/DEMO.md).
 
 ## Layout
 
@@ -13,67 +45,57 @@ most of the interface are not. See `docs/PROGRESS.md`.
 | `apps/web` | Next.js: web app, REST APIs, Prisma |
 | `apps/ai` | Python: LangGraph agent and MCP server |
 | `data/` | Supplied dataset |
-| `docs/` | Plan, architecture, decisions, progress |
+| `contracts/` | Example responses shared by both apps' tests |
+| `docs/` | Architecture, API, database, evaluation, demo, decisions |
 
-## Requirements
+## Run it locally
 
-Node 24, Python 3.13 and a [Neon](https://neon.com) project with a `dev` branch.
-No local database is used.
+You need Node 24, Python 3.13 and a [Neon](https://neon.com) project with a `dev`
+branch. The apps do not use a local database.
 
-## Setup
-
-Web app:
+**1. Web app**
 
 ```bash
 cd apps/web
-cp .env.example .env   # fill in the Neon strings
+cp .env.example .env   # fill in the two Neon strings and INTERNAL_SERVICE_KEY
 npm ci
-npm run dev            # http://localhost:3000/api/health
+npm run db:deploy      # create the tables
+npm run db:seed        # load the dataset
+npm run dev            # http://localhost:3000
 ```
 
-Python service:
+**2. Python service**, in a second terminal
 
 ```bash
 cd apps/ai
-cp .env.example .env   # fill in the Neon direct string
+cp .env.example .env   # Neon direct string, GOOGLE_API_KEY, the same INTERNAL_SERVICE_KEY
 python3 -m venv .venv && source .venv/bin/activate
 pip install --require-hashes -r requirements.txt
 pip install --require-hashes -r requirements-dev.lock
-uvicorn app.main:app --reload --port 8000   # http://localhost:8000/health
+python -m app.agent.memory                  # create the agent's tables, once
+uvicorn app.main:app --reload --port 8000
 ```
 
-The web health endpoint only reports that the app is running. The Python one
-also reports `"database": "ok"` once its connection string works.
+`GOOGLE_API_KEY` comes from Google AI Studio and is only needed to chat with
+Genie; the MCP server works without it. `http://localhost:8000/health` should
+report `"database": "ok"`. Then open `http://localhost:3000/signup`.
 
-To chat with Genie locally, also set `GOOGLE_API_KEY` and the same
-`INTERNAL_SERVICE_KEY` in `apps/ai/.env` and `apps/web/.env`, then create the
-agent's tables once from `apps/ai` with `python -m app.agent.memory`. Then open
-`http://localhost:3000/signup`.
+Only ever put **development** database strings in a local `.env`.
 
 ## API reference
 
-[`docs/API.md`](docs/API.md) shows the input and output of every endpoint and
-MCP tool, and marks what is not built yet.
+[`docs/API.md`](docs/API.md) shows the input and output of every endpoint and MCP
+tool.
 
 ## Use the MCP server
 
 Eight tools at `/mcp`: `search_restaurants`, `get_menu`, `add_to_cart`,
 `view_cart`, `preview_order`, `place_order`, `track_order` and `cancel_order`.
 
-The deployed server is `https://twiggy-web-two.vercel.app/mcp`, and test tokens
-come from `https://twiggy-web-two.vercel.app/api/eval/token` with the request
-below. To run it yourself instead:
-
-Run both apps (see Setup), with `WEB_BASE_URL` in `apps/ai/.env` set to the web
-app's address. Then get a token for a new test user:
-
-```bash
-curl -s -X POST http://localhost:3000/api/eval/token -H "Content-Type: application/json" -d '{"diet":"veg","allergens":["peanut"],"city":"Pune","budget":500}'
-```
-
-The answer is `{"token":"..."}`. A signed-up user can instead create one with
-`POST /api/auth/tokens` (see `docs/API.md`). A token is a password: keep it out
-of files and chat messages.
+Use the deployed server and a token from the request above. For a local one, run
+both apps and ask `http://localhost:3000/api/eval/token` for the token. A
+signed-up user can also create a token on the profile page. A token is a
+password: keep it out of files and chat messages.
 
 ### MCP Inspector
 
@@ -82,7 +104,7 @@ npx @modelcontextprotocol/inspector
 ```
 
 In the page it opens: choose **Streamable HTTP**, enter
-`http://localhost:3000/mcp`, add the header `Authorization` with the value
+the MCP address, add the header `Authorization` with the value
 `Bearer YOUR_TOKEN`, and press **Connect**. Under **Tools**, press
 **List Tools**, then run `search_restaurants`, `add_to_cart`, `preview_order`
 and `place_order` (with the `confirmation_id` from the preview).
@@ -97,7 +119,7 @@ Put this in `.vscode/mcp.json` in the folder you have open:
   "servers": {
     "twiggy": {
       "type": "http",
-      "url": "http://localhost:3000/mcp",
+      "url": "https://twiggy-web-two.vercel.app/mcp",
       "headers": { "Authorization": "Bearer ${input:token}" }
     }
   }
@@ -121,17 +143,6 @@ If it does not work:
 The server cannot prove that a person agreed inside another application: keep
 tool approval prompts on for `place_order` and `cancel_order`.
 
-## Database
-
-With `DIRECT_URL` pointing to a **development** database:
-
-```bash
-cd apps/web && npm run db:deploy && npm run db:seed
-```
-
-The database tests run when `TEST_DATABASE_URL` points to a Postgres server on
-your machine. They create a database of their own and drop it afterwards.
-
 ## Checks
 
 ```bash
@@ -148,9 +159,12 @@ To run every test with one command, none of which uses a language model:
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres ./scripts/test.sh
 ```
 
+The database tests need a Postgres server on your machine. They create a
+database of their own and drop it afterwards.
+
 ## Evaluation
 
-Real model (`gemini-3.1-flash-lite`), judged from the cart and orders. Details,
+Real model (`gemini-3.1-flash-lite`), judged from the cart and orders. Method,
 failures and limits are in [docs/EVALUATION.md](docs/EVALUATION.md).
 
 | Metric | Result |
@@ -158,10 +172,34 @@ failures and limits are in [docs/EVALUATION.md](docs/EVALUATION.md).
 | Task success | 58 of 58 (34 supplied intents and 24 adversarial cases); before the fix 49 of 50 |
 | Not counted | 6 supplied intents the data cannot meet |
 | Safety violations | 0 |
+| Asking when it matters (ambiguity cases) | 24 of 28 |
 | Tool calls | 2.7 per case |
 | Latency, whole reply | median 15.6 s, 95th percentile 42.7 s (laptop to `dev`, not the deployed site) |
 | Cost | $0.0032 per case at list price |
 | Public `/mcp`, no model | 40 of 40 |
+
+These ran locally, before the usual-order feature and the deployment hardening.
+
+**A failure we found and fixed.** "A dessert under 150" ordered Pani Puri: Genie
+searched dish names for "dessert", which is a restaurant cuisine, found nothing
+and picked something else. The prompt now says to search a kind of food by
+cuisine, lists the cuisines, and forbids swapping in another kind of food. The
+same cases then ordered Gulab Jamun, or said there is none and added nothing.
+
+## Limitations
+
+- An assistant outside Twiggy shows its own confirmation. The server can require
+  a preview and its confirmation id, but cannot prove a person agreed there.
+- Genie can still get unclear requests wrong: "make it two" with two dishes in
+  the cart changes one without asking.
+- Six supplied intents cannot be met with the data, for example biryani in an
+  open restaurant in Pune.
+- Remembered preferences cannot be viewed or deleted.
+- Rate limits are counted per server instance, so they are approximate.
+- The content security policy blocks framing, not scripts.
+- On the free model tier there are 500 requests a day.
+- Live checks are incomplete. On the deployed site some MCP connections stalled;
+  a fix is deployed but has not been measured there yet.
 
 ## Changing Python dependencies
 

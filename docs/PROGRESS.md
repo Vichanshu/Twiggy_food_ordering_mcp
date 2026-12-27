@@ -323,3 +323,9 @@ stall. The library replies 202 and then hands the message on, and on Vercel that
 hang. It did not reproduce locally. Fix: an authenticated notification is now answered without
 reaching the library, since a stateless server does nothing with it. 288 AI tests pass. To verify
 after deployment.
+
+## Issue 20: README, architecture and demo (2026-12-27)
+
+Rewrote the README around trying and running the project, with limitations. Added to ARCHITECTURE
+why it is built this way, and `docs/DEMO.md`. No code changed. The live checks of issue 19 were
+postponed, so the stall fix and the demo steps are not verified on the live site.
