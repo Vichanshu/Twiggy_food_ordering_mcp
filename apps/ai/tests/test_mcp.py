@@ -8,6 +8,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 
 from app.config import Settings
 from app.main import create_app
@@ -322,3 +323,20 @@ def test_unknown_origin_is_refused(client: TestClient) -> None:
 
 def test_get_stream_is_not_offered(client: TestClient) -> None:
     assert client.get("/mcp", headers=headers()).status_code == 405
+
+
+def test_a_notification_is_accepted_without_reaching_the_library(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def never(*_: Any, **__: Any) -> None:
+        raise AssertionError("the library was given a notification")
+
+    monkeypatch.setattr(StreamableHTTPSessionManager, "_handle_stateless_request", never)
+    message = {"jsonrpc": "2.0", "method": "notifications/initialized"}
+    reply = client.post("/mcp", json=message, headers=headers())
+    assert (reply.status_code, reply.content) == (202, b"")
+
+
+def test_a_notification_still_needs_a_token(client: TestClient) -> None:
+    message = {"jsonrpc": "2.0", "method": "notifications/initialized"}
+    assert client.post("/mcp", json=message).status_code == 401

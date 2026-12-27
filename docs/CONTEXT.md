@@ -104,7 +104,8 @@ cancelling, D29) are merged; production has its tables and migrations. Issue 15
 (the screens, D30) is merged (pull request 44). Issues 24 (regression tests,
 `scripts/test.sh`), 18 (agent evaluation, EVALUATION.md, D32), 16 (live order
 status and the `/orders` history page, D31) and 17 (usual order, D34) are done. Issue 19 (D35)
-is in progress on `chore/19-security`: the hardening is built; the live checks come after merge.
+is in progress: the hardening is merged (pull request 51). Live checks found MCP connections
+stalling; the fix is on `fix/mcp-notification-stall`.
 
 Everything stays on Vercel; the planned AWS move was dropped (D35).
 
