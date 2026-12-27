@@ -339,6 +339,11 @@ def test_a_refused_cancellation_reports_the_real_status(
     [
         ("Haan", "yes"),
         ("haan, order kar do!", "yes"),
+        ("Haa, order kar do.", "yes"),
+        ("Haa, order kaadu.", "other"),
+        ("Haan, confirm karo.", "yes"),
+        ("haan, place the order", "yes"),
+        ("haan, confirm mat karo", "other"),
         ("nahi", "no"),
         ("rehne do", "no"),
         ("haan, lekin do kar do", "other"),

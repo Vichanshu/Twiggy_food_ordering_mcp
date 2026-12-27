@@ -356,3 +356,11 @@ local database. With real services, locally: the four Hinglish cases passed; Sar
 computer-spoken Hinglish sentences correctly; and in a browser a clip fed in place of the
 microphone was recorded, transcribed, sent by hand and answered in Hinglish, read aloud. Not
 tried: a person's own voice, other browsers, phones and the deployed site.
+
+## Issue 21: voice mode (2026-12-27)
+
+Built on `feat/voice-mode` (D38). In a local browser, with computer-spoken clips fed in place of
+the microphone and the browser's voice replaced by a recorder, one tap added a dosa, asked for
+the order and placed it once with "Haan, confirm karo". One clip was misheard as "Haa, order
+kaadu", which ordered nothing. Not tried: a real voice, real speech output, phones and the
+deployed site.

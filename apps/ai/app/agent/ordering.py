@@ -41,11 +41,9 @@ YES = {
         "haan",
         "han",
         "ji haan",
-        "haan confirm",
         "confirm karo",
         "confirm kar do",
         "order kar do",
-        "haan order kar do",
         "haan kar do",
     },
     "cancel": {
@@ -56,7 +54,6 @@ YES = {
         "cancel it",
         "haan",
         "han",
-        "haan cancel kar do",
         "cancel kar do",
     },
 }
@@ -75,7 +72,10 @@ def decide(kind: str, reply: dict[str, str]) -> str:
     if "action" in reply:
         return "no" if reply["action"] == "reject" else "yes"
     words = " ".join(PUNCTUATION.sub("", reply["message"].lower()).split())
-    if words in YES[kind]:
+    # Speech to text sometimes drops the last letter of "haan".
+    words = re.sub(r"\bhaa\b", "haan", words)
+    # "haan" may come before any yes. The rest must still be a whole one.
+    if words in YES[kind] or words.removeprefix("haan ") in YES[kind]:
         return "yes"
     return "no" if words in NO[kind] else "other"
 

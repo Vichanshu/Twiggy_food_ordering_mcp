@@ -27,6 +27,3 @@ export const SendIcon = () => <Icon path="M12 19V5M5 12l7-7 7 7" />;
 export const MicIcon = () => (
   <Icon path="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" />
 );
-export const SpeakerIcon = ({ on }: { on: boolean }) => (
-  <Icon path={`M4 9v6h4l5 4V5L8 9H4z${on ? "M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12" : "M16 9l5 6M21 9l-5 6"}`} />
-);

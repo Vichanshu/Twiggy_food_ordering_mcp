@@ -416,3 +416,18 @@ spend the same small quota Genie needs. Sarvam has its own credits and is built 
 
 **Limits:** 10 recordings a minute and 100 a day per user, counted per server instance. The
 words the code writes itself, such as the order summary, stay in English.
+
+## D38. Voice mode: speech is sent by itself (2026-12-27)
+
+**Decision:** Approved by the owner. Replaces the D37 rules that speech only fills the message box
+and that reading aloud is a separate toggle.
+
+- One button. Speech is sent after a pause, the reply is read aloud, and Genie listens again.
+- A clear whole spoken yes places the order. The same code decides as for typed replies.
+- "haan" may come before any approved phrase, and "haa" counts as "haan".
+- No WebSocket: the loop runs in the browser over the existing endpoints.
+
+**Why:** pressing record and then send did not feel like a conversation.
+
+**Limits:** a misheard word could be taken as yes; the order and total are read out and stay on
+screen, and there is no order without a preview.
