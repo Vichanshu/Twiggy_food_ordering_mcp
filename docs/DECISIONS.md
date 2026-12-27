@@ -465,3 +465,13 @@ order path relies on.
   the same name.
 
 **Why:** restrictions stay enforced in code and graded behaviour cannot change.
+
+## D41. Code chooses the reply language (2026-12-27)
+
+**Decision:** Genie replies in the language of the latest message. Code calls it Hinglish when it
+holds a common Hindi word or Hindi script, and English otherwise, and tells the model which.
+
+**Why:** the model answered English requests such as "chole bhature please" in Hinglish, even after
+the instruction was made explicit.
+
+**Limits:** a Hinglish message made only of words missing from the list is answered in English.

@@ -196,6 +196,22 @@ def summarise(name: str, reply: dict[str, Any], ok: bool) -> str:
     return "Done"
 
 
+# Common Hindi words as typed in English letters. None is also an English word, or
+# a dish: "paneer" or "biryani" alone says nothing about the language.
+HINDI_WORDS = frozenset(
+    "mujhe chahiye chahie karo kardo kar nahi nahin hai hain kya mera meri mere mein "
+    "aur wala wali dedo dikhao batao khana haan accha theek thik abhi bhi kuch ek "
+    "hatao daalo mangao manga bhej lao dijiye".split()
+)
+
+
+def reply_language(message: str) -> str:
+    """Decided in code: the model drifts into Hinglish over Indian dish names."""
+    words = set(re.findall(r"[a-z]+", message.lower()))
+    hindi_script = any("\u0900" <= letter <= "\u097f" for letter in message)
+    return "Hinglish" if hindi_script or words & HINDI_WORDS else "English"
+
+
 def usual_order(orders: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The order placed most often, from orders given newest first. Two orders are
     the same with the same restaurant, dishes and quantities. A cancelled order
